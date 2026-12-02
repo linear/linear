@@ -462,6 +462,10 @@ fragment Document on Document {
   documentContentId
   # The canonical url for the document.
   url
+  # The document this page (sub-document) is nested under. Null for a top-level document.
+  parentDocument {
+    id
+  }
   # The document’s current body as Markdown, or null if no content is stored. Metadata such as title and owner is returned separately on the document.
   content
   # The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list.
@@ -482,6 +486,8 @@ fragment Document on Document {
   lastAppliedTemplate {
     id
   }
+  # The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page.
+  subDocumentSortOrder
   # The project that the document is associated with. Null if the document belongs to a different parent entity type.
   project {
     id
@@ -494,6 +500,10 @@ fragment Document on Document {
   id
   # The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
   createdAt
+  # The team that the document is associated with. Null if the document belongs to a different parent entity type.
+  team {
+    id
+  }
   # The time the document was hidden from its default resource view. Null when it is not hidden. Hiding is separate from trashing or archiving and does not remove the document’s content.
   hiddenAt
   # The title of the document. An empty string indicates an untitled document.
@@ -536,6 +546,10 @@ fragment DocumentSearchResult on DocumentSearchResult {
   documentContentId
   # The canonical url for the document.
   url
+  # The document this page (sub-document) is nested under. Null for a top-level document.
+  parentDocument {
+    id
+  }
   # The document’s current body as Markdown, or null if no content is stored. Metadata such as title and owner is returned separately on the document.
   content
   # The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list.
@@ -556,6 +570,8 @@ fragment DocumentSearchResult on DocumentSearchResult {
   lastAppliedTemplate {
     id
   }
+  # The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page.
+  subDocumentSortOrder
   # The project that the document is associated with. Null if the document belongs to a different parent entity type.
   project {
     id
@@ -568,6 +584,10 @@ fragment DocumentSearchResult on DocumentSearchResult {
   id
   # The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
   createdAt
+  # The team that the document is associated with. Null if the document belongs to a different parent entity type.
+  team {
+    id
+  }
   # The time the document was hidden from its default resource view. Null when it is not hidden. Hiding is separate from trashing or archiving and does not remove the document’s content.
   hiddenAt
   # The title of the document. An empty string indicates an untitled document.
@@ -7712,6 +7732,8 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineChronologyShowCycleTeamIds
   # Whether a team's project views show only the projects that team leads. When true, projects the team only contributes to are hidden. Null if the preference is unset.
   showOnlyLeadTeamProjects
+  # Whether agent and bot reviews without a decision, such as comments and running reviews, show on review list items. Approvals and change requests always show. Null if the preference is unset.
+  reviewFieldAgentActivity
   # Whether clicking an item in a board or list opens it in a split view panel.
   openInSplitView
   # Whether completed agent sessions are shown and for how long. Values: day, week, month, all, none.
@@ -21703,9 +21725,10 @@ mutation updateCycle(
     ...CyclePayload
   }
 }
-# Creates a document in a project, issue, or release, or in your private documents with
-# personalUserId, with optional initial Markdown content. The returned document includes its assigned
-# UUID and metadata; select content to read the resulting body.
+# Creates a document in a project, team, issue, or release, as a page under another document with
+# parentDocumentId, or in your private documents with personalUserId, with optional initial Markdown
+# content. The returned document includes its assigned UUID and metadata; select content to read the
+# resulting body.
 mutation createDocument(
   # The document to create.
   $input: DocumentCreateInput!
@@ -24587,8 +24610,8 @@ mutation createTeam(
     ...TeamPayload
   }
 }
-# Permanently deletes all cycles for a team and disables cycles. Issues are kept, but their cycle
-# associations are removed. Requires permission to manage the team.
+# Permanently deletes all cycles for a team. Cycles must be disabled on the team first. Issues are
+# kept, but their cycle associations are removed. Requires permission to manage the team.
 mutation deleteTeamCycles(
   # The identifier of the team, which cycles will be deleted.
   $id: String!

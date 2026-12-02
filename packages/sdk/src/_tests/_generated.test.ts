@@ -1732,6 +1732,16 @@ describe("generated", () => {
       }
     });
 
+    /** Test the document.parentDocument query for L.Document */
+    it("document.parentDocument", async () => {
+      if (_document) {
+        const document_parentDocument: L.Document | undefined | null = await _document.parentDocument;
+        expect(document_parentDocument instanceof L.Document);
+      } else {
+        console.warn("codegen-doc:print: No Document found - cannot test document.parentDocument query");
+      }
+    });
+
     /** Test the document.personalUser query for L.User */
     it("document.personalUser", async () => {
       if (_document) {
@@ -1759,6 +1769,16 @@ describe("generated", () => {
         expect(document_release instanceof L.Release);
       } else {
         console.warn("codegen-doc:print: No Document found - cannot test document.release query");
+      }
+    });
+
+    /** Test the document.team query for L.Team */
+    it("document.team", async () => {
+      if (_document) {
+        const document_team: L.Team | undefined | null = await _document.team;
+        expect(document_team instanceof L.Team);
+      } else {
+        console.warn("codegen-doc:print: No Document found - cannot test document.team query");
       }
     });
 
