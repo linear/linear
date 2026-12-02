@@ -1,5 +1,51 @@
 # Change Log
 
+## 104.1.0
+
+### Minor Changes
+
+- feat(schema): [dangerous] Input field 'createdAt' was added to input object type 'DocumentCreateInput' (DocumentCreateInput.createdAt)
+
+  feat(schema): [dangerous] Input field 'parentDocumentId' was added to input object type 'DocumentCreateInput' (DocumentCreateInput.parentDocumentId)
+
+  feat(schema): [dangerous] Input field 'subDocumentSortOrder' was added to input object type 'DocumentCreateInput' (DocumentCreateInput.subDocumentSortOrder)
+
+  feat(schema): [dangerous] Input field 'teamId' was added to input object type 'DocumentCreateInput' (DocumentCreateInput.teamId)
+
+  feat(schema): [dangerous] Input field 'updatedAt' was added to input object type 'DocumentCreateInput' (DocumentCreateInput.updatedAt)
+
+  feat(schema): [dangerous] Input field 'parentDocumentId' was added to input object type 'DocumentUpdateInput' (DocumentUpdateInput.parentDocumentId)
+
+  feat(schema): [dangerous] Input field 'subDocumentSortOrder' was added to input object type 'DocumentUpdateInput' (DocumentUpdateInput.subDocumentSortOrder)
+
+  feat(schema): [dangerous] Input field 'teamId' was added to input object type 'DocumentUpdateInput' (DocumentUpdateInput.teamId)
+
+  feat(schema): [dangerous] Input field 'addedToProjectAt' was added to input object type 'IssueCollectionFilter' (IssueCollectionFilter.addedToProjectAt)
+
+  feat(schema): [dangerous] Input field 'addedToProjectAt' was added to input object type 'IssueFilter' (IssueFilter.addedToProjectAt)
+
+  feat(schema): [dangerous] Input field 'addedToProjectAt' was added to input object type 'NullableIssueFilter' (NullableIssueFilter.addedToProjectAt)
+
+  feat(schema): [non_breaking] Field 'parentDocument' was added to object type 'Document' (Document.parentDocument)
+
+  feat(schema): [non_breaking] Field 'subDocumentSortOrder' was added to object type 'Document' (Document.subDocumentSortOrder)
+
+  feat(schema): [non_breaking] Field 'team' was added to object type 'Document' (Document.team)
+
+  feat(schema): [non_breaking] Description 'The metadata and optional Markdown body for a new document. Choose exactly one container: a project, issue, or release. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body.' on type 'DocumentCreateInput' has changed to 'The metadata and optional Markdown body for a new document. Choose exactly one container: a project, team, issue, or release. To create a page (sub-document) under another document, set parentDocumentId instead. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body.' (DocumentCreateInput)
+
+  feat(schema): [non_breaking] Field 'parentDocument' was added to object type 'DocumentSearchResult' (DocumentSearchResult.parentDocument)
+
+  feat(schema): [non_breaking] Field 'subDocumentSortOrder' was added to object type 'DocumentSearchResult' (DocumentSearchResult.subDocumentSortOrder)
+
+  feat(schema): [non_breaking] Field 'team' was added to object type 'DocumentSearchResult' (DocumentSearchResult.team)
+
+  feat(schema): [non_breaking] Field 'Mutation.documentCreate' description changed from 'Creates a document in a project, issue, or release, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body.' to 'Creates a document in a project, team, issue, or release, as a page under another document with parentDocumentId, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body.' (Mutation.documentCreate)
+
+  feat(schema): [non_breaking] Field 'Mutation.teamCyclesDelete' description changed from 'Permanently deletes all cycles for a team and disables cycles. Issues are kept, but their cycle associations are removed. Requires permission to manage the team.' to 'Permanently deletes all cycles for a team. Cycles must be disabled on the team first. Issues are kept, but their cycle associations are removed. Requires permission to manage the team.' (Mutation.teamCyclesDelete)
+
+  feat(schema): [non_breaking] Field 'reviewFieldAgentActivity' was added to object type 'ViewPreferencesValues' (ViewPreferencesValues.reviewFieldAgentActivity)
+
 ## 104.0.0
 
 ### Major Changes

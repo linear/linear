@@ -3694,6 +3694,8 @@ export type Document = Node & {
   lastAppliedTemplate?: Maybe<Template>;
   /** The user responsible for the document. Assigning an owner also subscribes them to updates. Null if no owner is assigned or the account was deleted; ownership is distinct from who last edited the document. */
   owner?: Maybe<User>;
+  /** The document this page (sub-document) is nested under. Null for a top-level document. */
+  parentDocument?: Maybe<Document>;
   /** The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type. */
   personalUser?: Maybe<User>;
   /** The project that the document is associated with. Null if the document belongs to a different parent entity type. */
@@ -3704,8 +3706,12 @@ export type Document = Node & {
   slugId: Scalars["String"];
   /** The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list. */
   sortOrder: Scalars["Float"];
+  /** The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page. */
+  subDocumentSortOrder?: Maybe<Scalars["Float"]>;
   /** Users who are subscribed to the document. */
   subscribers: UserConnection;
+  /** The team that the document is associated with. Null if the document belongs to a different parent entity type. */
+  team?: Maybe<Team>;
   /** The title of the document. An empty string indicates an untitled document. */
   title: Scalars["String"];
   /** True if the document is in the trash; null otherwise. Trashed documents are archived and can be restored. */
@@ -3896,12 +3902,14 @@ export type DocumentContentRevision = Node & {
   updatedAt: Scalars["DateTime"];
 };
 
-/** The metadata and optional Markdown body for a new document. Choose exactly one container: a project, issue, or release. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body. */
+/** The metadata and optional Markdown body for a new document. Choose exactly one container: a project, team, issue, or release. To create a page (sub-document) under another document, set parentDocumentId instead. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body. */
 export type DocumentCreateInput = {
   /** Icon color as a hexadecimal CSS color, such as #5E6AD2. */
   color?: InputMaybe<Scalars["String"]>;
   /** The initial body in Markdown. Omit it to create the document without a body; Linear creates a content record when content is added. */
   content?: InputMaybe<Scalars["String"]>;
+  /** Creation time for imported documents. Must be in the past. Defaults to the current time. */
+  createdAt?: InputMaybe<Scalars["DateTime"]>;
   /** Emoji or decorative icon identifier for the document. */
   icon?: InputMaybe<Scalars["String"]>;
   /** The identifier in UUID v4 format. If none is provided, the backend will generate one. */
@@ -3912,6 +3920,8 @@ export type DocumentCreateInput = {
   lastAppliedTemplateId?: InputMaybe<Scalars["String"]>;
   /** The UUID of an active, non-app user who can access the document. Defaults to the acting user for human-authored requests and to no owner for app-authored requests. Pass null to create it without an owner; assigning an owner also subscribes them. */
   ownerId?: InputMaybe<Scalars["String"]>;
+  /** UUID of the document to create this document under, as a page (sub-document). A page is always in the same container as its parent document: omit the container fields to use the parent's, or pass the same ones. */
+  parentDocumentId?: InputMaybe<Scalars["String"]>;
   /** Creates the document in this user's private documents. Must be the acting user, or for a sub-document the owner of its private parent document. */
   personalUserId?: InputMaybe<Scalars["String"]>;
   /** UUID or identifier of the containing project, such as P-LIN-123. Cannot be combined with another parent resource. */
@@ -3920,8 +3930,14 @@ export type DocumentCreateInput = {
   releaseId?: InputMaybe<Scalars["String"]>;
   /** The position among the container’s resources, with lower values first. Omit it to place the document last. Positions are shared with external links where the container supports them, and collisions may be adjusted. */
   sortOrder?: InputMaybe<Scalars["Float"]>;
+  /** The position of the page among the other pages of its parent document, with lower values first. Defaults to the last position. Requires `parentDocumentId`. */
+  subDocumentSortOrder?: InputMaybe<Scalars["Float"]>;
+  /** UUID of the containing team. Cannot be combined with another parent resource. */
+  teamId?: InputMaybe<Scalars["String"]>;
   /** The title of the document. */
   title: Scalars["String"];
+  /** Last edit time for imported documents, shown as when the document was last edited. Requires createdAt and must be in the past, on or after createdAt. Defaults to the current time. */
+  updatedAt?: InputMaybe<Scalars["DateTime"]>;
 };
 
 /** Document creation date sorting options. */
@@ -4101,6 +4117,8 @@ export type DocumentSearchResult = Node & {
   metadata: Scalars["JSONObject"];
   /** The user responsible for the document. Assigning an owner also subscribes them to updates. Null if no owner is assigned or the account was deleted; ownership is distinct from who last edited the document. */
   owner?: Maybe<User>;
+  /** The document this page (sub-document) is nested under. Null for a top-level document. */
+  parentDocument?: Maybe<Document>;
   /** The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type. */
   personalUser?: Maybe<User>;
   /** The project that the document is associated with. Null if the document belongs to a different parent entity type. */
@@ -4111,8 +4129,12 @@ export type DocumentSearchResult = Node & {
   slugId: Scalars["String"];
   /** The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list. */
   sortOrder: Scalars["Float"];
+  /** The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page. */
+  subDocumentSortOrder?: Maybe<Scalars["Float"]>;
   /** Users who are subscribed to the document. */
   subscribers: UserConnection;
+  /** The team that the document is associated with. Null if the document belongs to a different parent entity type. */
+  team?: Maybe<Team>;
   /** The title of the document. An empty string indicates an untitled document. */
   title: Scalars["String"];
   /** True if the document is in the trash; null otherwise. Trashed documents are archived and can be restored. */
@@ -4207,6 +4229,8 @@ export type DocumentUpdateInput = {
   lastAppliedTemplateId?: InputMaybe<Scalars["String"]>;
   /** The UUID of an active, non-app user who can access the document. Assigning an owner also subscribes them. Pass null to clear ownership where the document’s access settings allow it; personal documents keep their owner. */
   ownerId?: InputMaybe<Scalars["String"]>;
+  /** UUID of the document to move this document under, as a page (sub-document). The document and its pages move to the container of the parent document. Set to null to make the document a top-level document in its container. */
+  parentDocumentId?: InputMaybe<Scalars["String"]>;
   /** Moves the document and its sub-documents into this user's personal space. Must be the acting user. */
   personalUserId?: InputMaybe<Scalars["String"]>;
   /** UUID or identifier of the destination project, such as P-LIN-123. Moves the document out of its previous container. Omitted or null values do not move it. */
@@ -4215,6 +4239,10 @@ export type DocumentUpdateInput = {
   releaseId?: InputMaybe<Scalars["String"]>;
   /** Position among resources in the containing resource’s list. Lower values appear first. */
   sortOrder?: InputMaybe<Scalars["Float"]>;
+  /** The position of the page among the other pages of its parent document, with lower values first. The document must be a page or move under a parent document in the same update; moving it under a new parent without a position places it last. */
+  subDocumentSortOrder?: InputMaybe<Scalars["Float"]>;
+  /** UUID of the destination team. Moves the document out of its previous container. Omitted or null values do not move it. */
+  teamId?: InputMaybe<Scalars["String"]>;
   /** The title of the document. */
   title?: InputMaybe<Scalars["String"]>;
   /** The trash marker for an already archived document. Set true to mark it as trashed, or null to remove that marker while keeping it archived. Use documentDelete to trash an active document and documentUnarchive to restore it. */
@@ -7844,6 +7872,8 @@ export type IssueCollectionFilter = {
   addedToCycleAt?: InputMaybe<NullableDateComparator>;
   /** Conditions on when the issue joined its cycle. before includes the cycle’s first 24 hours; during covers the remaining time before closure, and after covers times at or after closure. */
   addedToCyclePeriod?: InputMaybe<CyclePeriodComparator>;
+  /** Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none. */
+  addedToProjectAt?: InputMaybe<NullableDateComparator>;
   /** Compares the elapsed time from creation to the start of the query's database transaction. The duration is null for completed or canceled issues. Accepts ISO 8601 durations or milliseconds. */
   ageTime?: InputMaybe<NullableDurationComparator>;
   /** Collection conditions that must all match. Different some branches can be satisfied by different issues. */
@@ -8181,6 +8211,8 @@ export type IssueFilter = {
   addedToCycleAt?: InputMaybe<NullableDateComparator>;
   /** Conditions on when the issue joined its cycle. before includes the cycle’s first 24 hours; during covers the remaining time before closure, and after covers times at or after closure. */
   addedToCyclePeriod?: InputMaybe<CyclePeriodComparator>;
+  /** Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none. */
+  addedToProjectAt?: InputMaybe<NullableDateComparator>;
   /** Compares the elapsed time from creation to the start of the query's database transaction. The duration is null for completed or canceled issues. Accepts ISO 8601 durations or milliseconds. */
   ageTime?: InputMaybe<NullableDurationComparator>;
   /** Conditions that the issue must all match. These are combined with the other fields in this filter. */
@@ -10449,7 +10481,7 @@ export type Mutation = {
   cycleStartUpcomingCycleToday: CyclePayload;
   /** Updates a cycle’s name, description, or schedule and returns the resulting cycle. Date changes can shorten adjacent cycles to prevent overlap. You cannot change an active cycle’s start or a completed cycle’s dates, or edit inherited cycles directly. Requires permission to manage the team. */
   cycleUpdate: CyclePayload;
-  /** Creates a document in a project, issue, or release, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body. */
+  /** Creates a document in a project, team, issue, or release, as a page under another document with parentDocumentId, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body. */
   documentCreate: DocumentPayload;
   /** Moves a document to the trash and archives it, including the sub-documents covered by its archive cascade. It is not permanently removed by this mutation. You must be allowed to manage the document, or to edit it when it is a page of a private document; use documentUnarchive to restore it. */
   documentDelete: DocumentArchivePayload;
@@ -10958,7 +10990,7 @@ export type Mutation = {
   samlTokenUserAccountAuth: AuthResolverResponse;
   /** Creates a team with workflow states, labels, and other initial resources. You become a member and, for private teams or plans that support team owners, an owner. copySettingsFromTeamId copies settings and related resources from an existing team; copied settings take precedence over input values except an explicit private value. */
   teamCreate: TeamPayload;
-  /** Permanently deletes all cycles for a team and disables cycles. Issues are kept, but their cycle associations are removed. Requires permission to manage the team. */
+  /** Permanently deletes all cycles for a team. Cycles must be disabled on the team first. Issues are kept, but their cycle associations are removed. Requires permission to manage the team. */
   teamCyclesDelete: TeamPayload;
   /** Archives a team and schedules permanent deletion after a 30-day grace period. You cannot delete the workspace’s final active team. Requires a workspace administrator or team owner; use teamUnarchive before deletion begins to restore it. */
   teamDelete: DeletePayload;
@@ -13488,6 +13520,8 @@ export type NullableIssueFilter = {
   addedToCycleAt?: InputMaybe<NullableDateComparator>;
   /** Conditions on when the issue joined its cycle. before includes the cycle’s first 24 hours; during covers the remaining time before closure, and after covers times at or after closure. */
   addedToCyclePeriod?: InputMaybe<CyclePeriodComparator>;
+  /** Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none. */
+  addedToProjectAt?: InputMaybe<NullableDateComparator>;
   /** Compares the elapsed time from creation to the start of the query's database transaction. The duration is null for completed or canceled issues. Accepts ISO 8601 durations or milliseconds. */
   ageTime?: InputMaybe<NullableDurationComparator>;
   /** Conditions that the issue must all match. These are combined with the other fields in this filter. */
@@ -24014,6 +24048,8 @@ export type ViewPreferencesValues = {
   releasePipelineGrouping?: Maybe<Scalars["String"]>;
   /** The release pipelines view ordering. Values: title, type, releases, latestRelease. */
   releasePipelinesViewOrdering?: Maybe<Scalars["String"]>;
+  /** Whether agent and bot reviews without a decision, such as comments and running reviews, show on review list items. Approvals and change requests always show. Null if the preference is unset. */
+  reviewFieldAgentActivity?: Maybe<Scalars["Boolean"]>;
   /** Whether to show the review avatar field. */
   reviewFieldAvatar?: Maybe<Scalars["Boolean"]>;
   /** No longer used. Previously controlled the review checks field. */
@@ -25181,6 +25217,7 @@ export type DocumentFragment = { __typename: "Document" } & Pick<
   | "sortOrder"
   | "color"
   | "icon"
+  | "subDocumentSortOrder"
   | "id"
   | "createdAt"
   | "hiddenAt"
@@ -25192,11 +25229,13 @@ export type DocumentFragment = { __typename: "Document" } & Pick<
   | "archivedAt"
   | "updatedAt"
 > & {
+    parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
     initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
     issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
     lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
     project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
     release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+    team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
     owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
     creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
     updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -25211,6 +25250,7 @@ export type DocumentSearchResultFragment = { __typename: "DocumentSearchResult" 
   | "sortOrder"
   | "color"
   | "icon"
+  | "subDocumentSortOrder"
   | "id"
   | "createdAt"
   | "hiddenAt"
@@ -25223,11 +25263,13 @@ export type DocumentSearchResultFragment = { __typename: "DocumentSearchResult" 
   | "updatedAt"
   | "metadata"
 > & {
+    parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
     initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
     issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
     lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
     project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
     release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+    team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
     owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
     creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
     updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -26484,6 +26526,7 @@ export type DocumentSearchPayloadFragment = { __typename: "DocumentSearchPayload
         | "sortOrder"
         | "color"
         | "icon"
+        | "subDocumentSortOrder"
         | "id"
         | "createdAt"
         | "hiddenAt"
@@ -26496,11 +26539,13 @@ export type DocumentSearchPayloadFragment = { __typename: "DocumentSearchPayload
         | "updatedAt"
         | "metadata"
       > & {
+          parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
           initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
           issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
           lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
           project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
           release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+          team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
           owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
           creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
           updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -27151,6 +27196,7 @@ export type CustomViewConnectionFragment = { __typename: "CustomViewConnection" 
             | "timelineZoomScale"
             | "timelineChronologyShowCycleTeamIds"
             | "showOnlyLeadTeamProjects"
+            | "reviewFieldAgentActivity"
             | "openInSplitView"
             | "showCompletedAgentSessions"
             | "showCompletedProjects"
@@ -27435,6 +27481,7 @@ export type CustomViewConnectionFragment = { __typename: "CustomViewConnection" 
                 | "timelineZoomScale"
                 | "timelineChronologyShowCycleTeamIds"
                 | "showOnlyLeadTeamProjects"
+                | "reviewFieldAgentActivity"
                 | "openInSplitView"
                 | "showCompletedAgentSessions"
                 | "showCompletedProjects"
@@ -27716,6 +27763,7 @@ export type CustomViewConnectionFragment = { __typename: "CustomViewConnection" 
                 | "timelineZoomScale"
                 | "timelineChronologyShowCycleTeamIds"
                 | "showOnlyLeadTeamProjects"
+                | "reviewFieldAgentActivity"
                 | "openInSplitView"
                 | "showCompletedAgentSessions"
                 | "showCompletedProjects"
@@ -28110,6 +28158,7 @@ export type DocumentConnectionFragment = { __typename: "DocumentConnection" } & 
       | "sortOrder"
       | "color"
       | "icon"
+      | "subDocumentSortOrder"
       | "id"
       | "createdAt"
       | "hiddenAt"
@@ -28121,11 +28170,13 @@ export type DocumentConnectionFragment = { __typename: "DocumentConnection" } & 
       | "archivedAt"
       | "updatedAt"
     > & {
+        parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
         initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
         issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
         lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
         project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
         release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+        team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
         owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
         creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
         updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -32104,6 +32155,7 @@ export type ViewPreferencesFragment = { __typename: "ViewPreferences" } & Pick<
       | "timelineZoomScale"
       | "timelineChronologyShowCycleTeamIds"
       | "showOnlyLeadTeamProjects"
+      | "reviewFieldAgentActivity"
       | "openInSplitView"
       | "showCompletedAgentSessions"
       | "showCompletedProjects"
@@ -32400,6 +32452,7 @@ export type CustomViewFragment = { __typename: "CustomView" } & Pick<
         | "timelineZoomScale"
         | "timelineChronologyShowCycleTeamIds"
         | "showOnlyLeadTeamProjects"
+        | "reviewFieldAgentActivity"
         | "openInSplitView"
         | "showCompletedAgentSessions"
         | "showCompletedProjects"
@@ -32684,6 +32737,7 @@ export type CustomViewFragment = { __typename: "CustomView" } & Pick<
             | "timelineZoomScale"
             | "timelineChronologyShowCycleTeamIds"
             | "showOnlyLeadTeamProjects"
+            | "reviewFieldAgentActivity"
             | "openInSplitView"
             | "showCompletedAgentSessions"
             | "showCompletedProjects"
@@ -32965,6 +33019,7 @@ export type CustomViewFragment = { __typename: "CustomView" } & Pick<
             | "timelineZoomScale"
             | "timelineChronologyShowCycleTeamIds"
             | "showOnlyLeadTeamProjects"
+            | "reviewFieldAgentActivity"
             | "openInSplitView"
             | "showCompletedAgentSessions"
             | "showCompletedProjects"
@@ -35824,6 +35879,7 @@ export type ViewPreferencesValuesFragment = { __typename: "ViewPreferencesValues
   | "timelineZoomScale"
   | "timelineChronologyShowCycleTeamIds"
   | "showOnlyLeadTeamProjects"
+  | "reviewFieldAgentActivity"
   | "openInSplitView"
   | "showCompletedAgentSessions"
   | "showCompletedProjects"
@@ -41229,6 +41285,7 @@ export type ViewPreferencesPayloadFragment = { __typename: "ViewPreferencesPaylo
           | "timelineZoomScale"
           | "timelineChronologyShowCycleTeamIds"
           | "showOnlyLeadTeamProjects"
+          | "reviewFieldAgentActivity"
           | "openInSplitView"
           | "showCompletedAgentSessions"
           | "showCompletedProjects"
@@ -48650,6 +48707,7 @@ export type AttachmentIssue_DocumentsQuery = { __typename?: "Query" } & {
           | "sortOrder"
           | "color"
           | "icon"
+          | "subDocumentSortOrder"
           | "id"
           | "createdAt"
           | "hiddenAt"
@@ -48661,11 +48719,13 @@ export type AttachmentIssue_DocumentsQuery = { __typename?: "Query" } & {
           | "archivedAt"
           | "updatedAt"
         > & {
+            parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+            team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
             owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -50490,6 +50550,7 @@ export type CustomViewQuery = { __typename?: "Query" } & {
           | "timelineZoomScale"
           | "timelineChronologyShowCycleTeamIds"
           | "showOnlyLeadTeamProjects"
+          | "reviewFieldAgentActivity"
           | "openInSplitView"
           | "showCompletedAgentSessions"
           | "showCompletedProjects"
@@ -50774,6 +50835,7 @@ export type CustomViewQuery = { __typename?: "Query" } & {
               | "timelineZoomScale"
               | "timelineChronologyShowCycleTeamIds"
               | "showOnlyLeadTeamProjects"
+              | "reviewFieldAgentActivity"
               | "openInSplitView"
               | "showCompletedAgentSessions"
               | "showCompletedProjects"
@@ -51055,6 +51117,7 @@ export type CustomViewQuery = { __typename?: "Query" } & {
               | "timelineZoomScale"
               | "timelineChronologyShowCycleTeamIds"
               | "showOnlyLeadTeamProjects"
+              | "reviewFieldAgentActivity"
               | "openInSplitView"
               | "showCompletedAgentSessions"
               | "showCompletedProjects"
@@ -51599,6 +51662,7 @@ export type CustomView_OrganizationViewPreferencesQuery = { __typename?: "Query"
             | "timelineZoomScale"
             | "timelineChronologyShowCycleTeamIds"
             | "showOnlyLeadTeamProjects"
+            | "reviewFieldAgentActivity"
             | "openInSplitView"
             | "showCompletedAgentSessions"
             | "showCompletedProjects"
@@ -51886,6 +51950,7 @@ export type CustomView_OrganizationViewPreferences_PreferencesQuery = { __typena
           | "timelineZoomScale"
           | "timelineChronologyShowCycleTeamIds"
           | "showOnlyLeadTeamProjects"
+          | "reviewFieldAgentActivity"
           | "openInSplitView"
           | "showCompletedAgentSessions"
           | "showCompletedProjects"
@@ -52305,6 +52370,7 @@ export type CustomView_UserViewPreferencesQuery = { __typename?: "Query" } & {
             | "timelineZoomScale"
             | "timelineChronologyShowCycleTeamIds"
             | "showOnlyLeadTeamProjects"
+            | "reviewFieldAgentActivity"
             | "openInSplitView"
             | "showCompletedAgentSessions"
             | "showCompletedProjects"
@@ -52592,6 +52658,7 @@ export type CustomView_UserViewPreferences_PreferencesQuery = { __typename?: "Qu
           | "timelineZoomScale"
           | "timelineChronologyShowCycleTeamIds"
           | "showOnlyLeadTeamProjects"
+          | "reviewFieldAgentActivity"
           | "openInSplitView"
           | "showCompletedAgentSessions"
           | "showCompletedProjects"
@@ -52878,6 +52945,7 @@ export type CustomView_ViewPreferencesValuesQuery = { __typename?: "Query" } & {
         | "timelineZoomScale"
         | "timelineChronologyShowCycleTeamIds"
         | "showOnlyLeadTeamProjects"
+        | "reviewFieldAgentActivity"
         | "openInSplitView"
         | "showCompletedAgentSessions"
         | "showCompletedProjects"
@@ -53205,6 +53273,7 @@ export type CustomViewsQuery = { __typename?: "Query" } & {
               | "timelineZoomScale"
               | "timelineChronologyShowCycleTeamIds"
               | "showOnlyLeadTeamProjects"
+              | "reviewFieldAgentActivity"
               | "openInSplitView"
               | "showCompletedAgentSessions"
               | "showCompletedProjects"
@@ -53489,6 +53558,7 @@ export type CustomViewsQuery = { __typename?: "Query" } & {
                   | "timelineZoomScale"
                   | "timelineChronologyShowCycleTeamIds"
                   | "showOnlyLeadTeamProjects"
+                  | "reviewFieldAgentActivity"
                   | "openInSplitView"
                   | "showCompletedAgentSessions"
                   | "showCompletedProjects"
@@ -53770,6 +53840,7 @@ export type CustomViewsQuery = { __typename?: "Query" } & {
                   | "timelineZoomScale"
                   | "timelineChronologyShowCycleTeamIds"
                   | "showOnlyLeadTeamProjects"
+                  | "reviewFieldAgentActivity"
                   | "openInSplitView"
                   | "showCompletedAgentSessions"
                   | "showCompletedProjects"
@@ -54751,6 +54822,7 @@ export type DocumentQuery = { __typename?: "Query" } & {
     | "sortOrder"
     | "color"
     | "icon"
+    | "subDocumentSortOrder"
     | "id"
     | "createdAt"
     | "hiddenAt"
@@ -54762,11 +54834,13 @@ export type DocumentQuery = { __typename?: "Query" } & {
     | "archivedAt"
     | "updatedAt"
   > & {
+      parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
       initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
       issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
       lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
       project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
       release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+      team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
       owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
       creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
       updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -55011,6 +55085,7 @@ export type DocumentsQuery = { __typename?: "Query" } & {
         | "sortOrder"
         | "color"
         | "icon"
+        | "subDocumentSortOrder"
         | "id"
         | "createdAt"
         | "hiddenAt"
@@ -55022,11 +55097,13 @@ export type DocumentsQuery = { __typename?: "Query" } & {
         | "archivedAt"
         | "updatedAt"
       > & {
+          parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
           initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
           issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
           lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
           project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
           release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+          team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
           owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
           creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
           updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -56440,6 +56517,7 @@ export type Initiative_DocumentsQuery = { __typename?: "Query" } & {
           | "sortOrder"
           | "color"
           | "icon"
+          | "subDocumentSortOrder"
           | "id"
           | "createdAt"
           | "hiddenAt"
@@ -56451,11 +56529,13 @@ export type Initiative_DocumentsQuery = { __typename?: "Query" } & {
           | "archivedAt"
           | "updatedAt"
         > & {
+            parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+            team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
             owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -58080,6 +58160,7 @@ export type Issue_DocumentsQuery = { __typename?: "Query" } & {
           | "sortOrder"
           | "color"
           | "icon"
+          | "subDocumentSortOrder"
           | "id"
           | "createdAt"
           | "hiddenAt"
@@ -58091,11 +58172,13 @@ export type Issue_DocumentsQuery = { __typename?: "Query" } & {
           | "archivedAt"
           | "updatedAt"
         > & {
+            parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+            team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
             owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -60184,6 +60267,7 @@ export type IssueVcsBranchSearch_DocumentsQuery = { __typename?: "Query" } & {
             | "sortOrder"
             | "color"
             | "icon"
+            | "subDocumentSortOrder"
             | "id"
             | "createdAt"
             | "hiddenAt"
@@ -60195,11 +60279,13 @@ export type IssueVcsBranchSearch_DocumentsQuery = { __typename?: "Query" } & {
             | "archivedAt"
             | "updatedAt"
           > & {
+              parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
               initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
               issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
               lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
               project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
               release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+              team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
               owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
               creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
               updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -63998,6 +64084,7 @@ export type Project_DocumentsQuery = { __typename?: "Query" } & {
           | "sortOrder"
           | "color"
           | "icon"
+          | "subDocumentSortOrder"
           | "id"
           | "createdAt"
           | "hiddenAt"
@@ -64009,11 +64096,13 @@ export type Project_DocumentsQuery = { __typename?: "Query" } & {
           | "archivedAt"
           | "updatedAt"
         > & {
+            parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+            team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
             owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -66005,6 +66094,7 @@ export type Release_DocumentsQuery = { __typename?: "Query" } & {
           | "sortOrder"
           | "color"
           | "icon"
+          | "subDocumentSortOrder"
           | "id"
           | "createdAt"
           | "hiddenAt"
@@ -66016,11 +66106,13 @@ export type Release_DocumentsQuery = { __typename?: "Query" } & {
           | "archivedAt"
           | "updatedAt"
         > & {
+            parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+            team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
             owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -67269,6 +67361,7 @@ export type SearchDocumentsQuery = { __typename?: "Query" } & {
           | "sortOrder"
           | "color"
           | "icon"
+          | "subDocumentSortOrder"
           | "id"
           | "createdAt"
           | "hiddenAt"
@@ -67281,11 +67374,13 @@ export type SearchDocumentsQuery = { __typename?: "Query" } & {
           | "updatedAt"
           | "metadata"
         > & {
+            parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             release?: Maybe<{ __typename?: "Release" } & Pick<Release, "id">>;
+            team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
             owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -70631,6 +70726,7 @@ export type UserViewPreferencesQuery = { __typename?: "Query" } & {
           | "timelineZoomScale"
           | "timelineChronologyShowCycleTeamIds"
           | "showOnlyLeadTeamProjects"
+          | "reviewFieldAgentActivity"
           | "openInSplitView"
           | "showCompletedAgentSessions"
           | "showCompletedProjects"
@@ -70916,6 +71012,7 @@ export type UserViewPreferences_PreferencesQuery = { __typename?: "Query" } & {
         | "timelineZoomScale"
         | "timelineChronologyShowCycleTeamIds"
         | "showOnlyLeadTeamProjects"
+        | "reviewFieldAgentActivity"
         | "openInSplitView"
         | "showCompletedAgentSessions"
         | "showCompletedProjects"
@@ -83831,6 +83928,7 @@ export type CreateViewPreferencesMutation = { __typename?: "Mutation" } & {
             | "timelineZoomScale"
             | "timelineChronologyShowCycleTeamIds"
             | "showOnlyLeadTeamProjects"
+            | "reviewFieldAgentActivity"
             | "openInSplitView"
             | "showCompletedAgentSessions"
             | "showCompletedProjects"
@@ -84131,6 +84229,7 @@ export type UpdateViewPreferencesMutation = { __typename?: "Mutation" } & {
             | "timelineZoomScale"
             | "timelineChronologyShowCycleTeamIds"
             | "showOnlyLeadTeamProjects"
+            | "reviewFieldAgentActivity"
             | "openInSplitView"
             | "showCompletedAgentSessions"
             | "showCompletedProjects"
@@ -84536,6 +84635,9 @@ export const DocumentSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentSt
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -84549,6 +84651,7 @@ export const DocumentSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentSt
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -84557,6 +84660,9 @@ export const DocumentSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentSt
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -84601,6 +84707,9 @@ export const DocumentSearchPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentS
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -84614,6 +84723,7 @@ export const DocumentSearchPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentS
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -84622,6 +84732,9 @@ export const DocumentSearchPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentS
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -86953,6 +87066,7 @@ export const ViewPreferencesValuesFragmentDoc = /*#__PURE__*/ new TypedDocumentS
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -87252,6 +87366,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -87581,6 +87696,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -87926,6 +88042,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -88648,6 +88765,9 @@ export const DocumentFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -88661,6 +88781,7 @@ export const DocumentFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -88669,6 +88790,9 @@ export const DocumentFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -88708,6 +88832,9 @@ export const DocumentConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentStri
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -88721,6 +88848,7 @@ export const DocumentConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentStri
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -88729,6 +88857,9 @@ export const DocumentConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentStri
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -107554,6 +107685,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -114336,6 +114468,9 @@ export const AttachmentIssue_DocumentsDocument = /*#__PURE__*/ new TypedDocument
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -114349,6 +114484,7 @@ export const AttachmentIssue_DocumentsDocument = /*#__PURE__*/ new TypedDocument
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -114357,6 +114493,9 @@ export const AttachmentIssue_DocumentsDocument = /*#__PURE__*/ new TypedDocument
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -116847,6 +116986,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -117535,6 +117675,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -117821,6 +117962,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -118319,6 +118461,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -118605,6 +118748,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -118889,6 +119033,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -119258,6 +119403,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -120571,6 +120717,9 @@ export const DocumentDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -120584,6 +120733,7 @@ export const DocumentDocument = /*#__PURE__*/ new TypedDocumentString(`
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -120592,6 +120742,9 @@ export const DocumentDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -120961,6 +121114,9 @@ export const DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -120974,6 +121130,7 @@ export const DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -120982,6 +121139,9 @@ export const DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -123186,6 +123346,9 @@ export const Initiative_DocumentsDocument = /*#__PURE__*/ new TypedDocumentStrin
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -123199,6 +123362,7 @@ export const Initiative_DocumentsDocument = /*#__PURE__*/ new TypedDocumentStrin
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -123207,6 +123371,9 @@ export const Initiative_DocumentsDocument = /*#__PURE__*/ new TypedDocumentStrin
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -125743,6 +125910,9 @@ export const Issue_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -125756,6 +125926,7 @@ export const Issue_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -125764,6 +125935,9 @@ export const Issue_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -128697,6 +128871,9 @@ export const IssueVcsBranchSearch_DocumentsDocument = /*#__PURE__*/ new TypedDoc
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -128710,6 +128887,7 @@ export const IssueVcsBranchSearch_DocumentsDocument = /*#__PURE__*/ new TypedDoc
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -128718,6 +128896,9 @@ export const IssueVcsBranchSearch_DocumentsDocument = /*#__PURE__*/ new TypedDoc
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -134387,6 +134568,9 @@ export const Project_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -134400,6 +134584,7 @@ export const Project_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -134408,6 +134593,9 @@ export const Project_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -137503,6 +137691,9 @@ export const Release_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -137516,6 +137707,7 @@ export const Release_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -137524,6 +137716,9 @@ export const Release_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -139457,6 +139652,9 @@ export const SearchDocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   documentContentId
   url
+  parentDocument {
+    id
+  }
   content
   sortOrder
   color
@@ -139470,6 +139668,7 @@ export const SearchDocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   lastAppliedTemplate {
     id
   }
+  subDocumentSortOrder
   project {
     id
   }
@@ -139478,6 +139677,9 @@ export const SearchDocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   id
   createdAt
+  team {
+    id
+  }
   hiddenAt
   title
   owner {
@@ -144135,6 +144337,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -144416,6 +144619,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -162263,6 +162467,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects
@@ -162574,6 +162779,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   timelineZoomScale
   timelineChronologyShowCycleTeamIds
   showOnlyLeadTeamProjects
+  reviewFieldAgentActivity
   openInSplitView
   showCompletedAgentSessions
   showCompletedProjects

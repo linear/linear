@@ -22079,6 +22079,18 @@
             "deprecationReason": null
           },
           {
+            "name": "parentDocument",
+            "description": "The document this page (sub-document) is nested under. Null for a top-level document.",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "Document",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "personalUser",
             "description": "The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type.",
             "args": [],
@@ -22142,6 +22154,18 @@
                 "name": "Float",
                 "ofType": null
               }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "subDocumentSortOrder",
+            "description": "The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page.",
+            "args": [],
+            "type": {
+              "kind": "SCALAR",
+              "name": "Float",
+              "ofType": null
             },
             "isDeprecated": false,
             "deprecationReason": null
@@ -22255,6 +22279,18 @@
                 "name": "UserConnection",
                 "ofType": null
               }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "team",
+            "description": "The team that the document is associated with. Null if the document belongs to a different parent entity type.",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "Team",
+              "ofType": null
             },
             "isDeprecated": false,
             "deprecationReason": null
@@ -23297,7 +23333,7 @@
       {
         "kind": "INPUT_OBJECT",
         "name": "DocumentCreateInput",
-        "description": "The metadata and optional Markdown body for a new document. Choose exactly one container: a project, issue, or release. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body.",
+        "description": "The metadata and optional Markdown body for a new document. Choose exactly one container: a project, team, issue, or release. To create a page (sub-document) under another document, set parentDocumentId instead. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body.",
         "fields": null,
         "inputFields": [
           {
@@ -23318,6 +23354,18 @@
             "type": {
               "kind": "SCALAR",
               "name": "String",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "createdAt",
+            "description": "Creation time for imported documents. Must be in the past. Defaults to the current time.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "DateTime",
               "ofType": null
             },
             "defaultValue": null,
@@ -23385,6 +23433,18 @@
             "deprecationReason": null
           },
           {
+            "name": "parentDocumentId",
+            "description": "UUID of the document to create this document under, as a page (sub-document). A page is always in the same container as its parent document: omit the container fields to use the parent's, or pass the same ones.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "personalUserId",
             "description": "Creates the document in this user's private documents. Must be the acting user, or for a sub-document the owner of its private parent document.",
             "type": {
@@ -23433,6 +23493,30 @@
             "deprecationReason": null
           },
           {
+            "name": "subDocumentSortOrder",
+            "description": "The position of the page among the other pages of its parent document, with lower values first. Defaults to the last position. Requires `parentDocumentId`.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Float",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "teamId",
+            "description": "UUID of the containing team. Cannot be combined with another parent resource.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "title",
             "description": "The title of the document.",
             "type": {
@@ -23443,6 +23527,18 @@
                 "name": "String",
                 "ofType": null
               }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "updatedAt",
+            "description": "Last edit time for imported documents, shown as when the document was last edited. Requires createdAt and must be in the past, on or after createdAt. Defaults to the current time.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "DateTime",
+              "ofType": null
             },
             "defaultValue": null,
             "isDeprecated": false,
@@ -24580,6 +24676,18 @@
             "deprecationReason": null
           },
           {
+            "name": "parentDocument",
+            "description": "The document this page (sub-document) is nested under. Null for a top-level document.",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "Document",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "personalUser",
             "description": "The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type.",
             "args": [],
@@ -24643,6 +24751,18 @@
                 "name": "Float",
                 "ofType": null
               }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "subDocumentSortOrder",
+            "description": "The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page.",
+            "args": [],
+            "type": {
+              "kind": "SCALAR",
+              "name": "Float",
+              "ofType": null
             },
             "isDeprecated": false,
             "deprecationReason": null
@@ -24756,6 +24876,18 @@
                 "name": "UserConnection",
                 "ofType": null
               }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "team",
+            "description": "The team that the document is associated with. Null if the document belongs to a different parent entity type.",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "Team",
+              "ofType": null
             },
             "isDeprecated": false,
             "deprecationReason": null
@@ -25125,6 +25257,18 @@
             "deprecationReason": null
           },
           {
+            "name": "parentDocumentId",
+            "description": "UUID of the document to move this document under, as a page (sub-document). The document and its pages move to the container of the parent document. Set to null to make the document a top-level document in its container.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "personalUserId",
             "description": "Moves the document and its sub-documents into this user's personal space. Must be the acting user.",
             "type": {
@@ -25166,6 +25310,30 @@
             "type": {
               "kind": "SCALAR",
               "name": "Float",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "subDocumentSortOrder",
+            "description": "The position of the page among the other pages of its parent document, with lower values first. The document must be a page or move under a parent document in the same update; moving it under a new parent without a position places it last.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Float",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "teamId",
+            "description": "UUID of the destination team. Moves the document out of its previous container. Omitted or null values do not move it.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
               "ofType": null
             },
             "defaultValue": null,
@@ -47068,6 +47236,18 @@
             "deprecationReason": null
           },
           {
+            "name": "addedToProjectAt",
+            "description": "Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "NullableDateComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "ageTime",
             "description": "Compares the elapsed time from creation to the start of the query's database transaction. The duration is null for completed or canceled issues. Accepts ISO 8601 durations or milliseconds.",
             "type": {
@@ -49180,6 +49360,18 @@
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "CyclePeriodComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "addedToProjectAt",
+            "description": "Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "NullableDateComparator",
               "ofType": null
             },
             "defaultValue": null,
@@ -65333,7 +65525,7 @@
           },
           {
             "name": "documentCreate",
-            "description": "Creates a document in a project, issue, or release, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body.",
+            "description": "Creates a document in a project, team, issue, or release, as a page under another document with parentDocumentId, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body.",
             "args": [
               {
                 "name": "input",
@@ -75649,7 +75841,7 @@
           },
           {
             "name": "teamCyclesDelete",
-            "description": "Permanently deletes all cycles for a team and disables cycles. Issues are kept, but their cycle associations are removed. Requires permission to manage the team.",
+            "description": "Permanently deletes all cycles for a team. Cycles must be disabled on the team first. Issues are kept, but their cycle associations are removed. Requires permission to manage the team.",
             "args": [
               {
                 "name": "id",
@@ -82922,6 +83114,18 @@
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "CyclePeriodComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "addedToProjectAt",
+            "description": "Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "NullableDateComparator",
               "ofType": null
             },
             "defaultValue": null,
@@ -149004,6 +149208,18 @@
             "type": {
               "kind": "SCALAR",
               "name": "String",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "reviewFieldAgentActivity",
+            "description": "Whether agent and bot reviews without a decision, such as comments and running reviews, show on review list items. Approvals and change requests always show. Null if the preference is unset.",
+            "args": [],
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
               "ofType": null
             },
             "isDeprecated": false,

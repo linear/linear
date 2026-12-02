@@ -6680,6 +6680,10 @@ type Document implements Node {
   """
   owner: User
   """
+  The document this page (sub-document) is nested under. Null for a top-level document.
+  """
+  parentDocument: Document
+  """
   The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type.
   """
   personalUser: User
@@ -6699,6 +6703,10 @@ type Document implements Node {
   The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list.
   """
   sortOrder: Float!
+  """
+  The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page.
+  """
+  subDocumentSortOrder: Float
   """
   Users who are subscribed to the document.
   """
@@ -6736,6 +6744,10 @@ type Document implements Node {
     """
     orderBy: PaginationOrderBy
   ): UserConnection!
+  """
+  The team that the document is associated with. Null if the document belongs to a different parent entity type.
+  """
+  team: Team
   """
   The title of the document. An empty string indicates an untitled document.
   """
@@ -7033,7 +7045,7 @@ type DocumentContentRevision implements Node {
 }
 
 """
-The metadata and optional Markdown body for a new document. Choose exactly one container: a project, issue, or release. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body.
+The metadata and optional Markdown body for a new document. Choose exactly one container: a project, team, issue, or release. To create a page (sub-document) under another document, set parentDocumentId instead. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body.
 """
 input DocumentCreateInput {
   """
@@ -7044,6 +7056,10 @@ input DocumentCreateInput {
   The initial body in Markdown. Omit it to create the document without a body; Linear creates a content record when content is added.
   """
   content: String
+  """
+  Creation time for imported documents. Must be in the past. Defaults to the current time.
+  """
+  createdAt: DateTime
   """
   Emoji or decorative icon identifier for the document.
   """
@@ -7065,6 +7081,10 @@ input DocumentCreateInput {
   """
   ownerId: String
   """
+  UUID of the document to create this document under, as a page (sub-document). A page is always in the same container as its parent document: omit the container fields to use the parent's, or pass the same ones.
+  """
+  parentDocumentId: String
+  """
   Creates the document in this user's private documents. Must be the acting user, or for a sub-document the owner of its private parent document.
   """
   personalUserId: String
@@ -7081,9 +7101,21 @@ input DocumentCreateInput {
   """
   sortOrder: Float
   """
+  The position of the page among the other pages of its parent document, with lower values first. Defaults to the last position. Requires `parentDocumentId`.
+  """
+  subDocumentSortOrder: Float
+  """
+  UUID of the containing team. Cannot be combined with another parent resource.
+  """
+  teamId: String
+  """
   The title of the document.
   """
   title: String!
+  """
+  Last edit time for imported documents, shown as when the document was last edited. Requires createdAt and must be in the past, on or after createdAt. Defaults to the current time.
+  """
+  updatedAt: DateTime
 }
 
 """
@@ -7440,6 +7472,10 @@ type DocumentSearchResult implements Node {
   """
   owner: User
   """
+  The document this page (sub-document) is nested under. Null for a top-level document.
+  """
+  parentDocument: Document
+  """
   The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type.
   """
   personalUser: User
@@ -7459,6 +7495,10 @@ type DocumentSearchResult implements Node {
   The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list.
   """
   sortOrder: Float!
+  """
+  The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page.
+  """
+  subDocumentSortOrder: Float
   """
   Users who are subscribed to the document.
   """
@@ -7496,6 +7536,10 @@ type DocumentSearchResult implements Node {
     """
     orderBy: PaginationOrderBy
   ): UserConnection!
+  """
+  The team that the document is associated with. Null if the document belongs to a different parent entity type.
+  """
+  team: Team
   """
   The title of the document. An empty string indicates an untitled document.
   """
@@ -7627,6 +7671,10 @@ input DocumentUpdateInput {
   """
   ownerId: String
   """
+  UUID of the document to move this document under, as a page (sub-document). The document and its pages move to the container of the parent document. Set to null to make the document a top-level document in its container.
+  """
+  parentDocumentId: String
+  """
   Moves the document and its sub-documents into this user's personal space. Must be the acting user.
   """
   personalUserId: String
@@ -7642,6 +7690,14 @@ input DocumentUpdateInput {
   Position among resources in the containing resource’s list. Lower values appear first.
   """
   sortOrder: Float
+  """
+  The position of the page among the other pages of its parent document, with lower values first. The document must be a page or move under a parent document in the same update; moving it under a new parent without a position places it last.
+  """
+  subDocumentSortOrder: Float
+  """
+  UUID of the destination team. Moves the document out of its previous container. Omitted or null values do not move it.
+  """
+  teamId: String
   """
   The title of the document.
   """
@@ -14343,6 +14399,10 @@ input IssueCollectionFilter {
   """
   addedToCyclePeriod: CyclePeriodComparator
   """
+  Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none.
+  """
+  addedToProjectAt: NullableDateComparator
+  """
   Compares the elapsed time from creation to the start of the query's database transaction. The duration is null for completed or canceled issues. Accepts ISO 8601 durations or milliseconds.
   """
   ageTime: NullableDurationComparator
@@ -15007,6 +15067,10 @@ input IssueFilter {
   Conditions on when the issue joined its cycle. before includes the cycle’s first 24 hours; during covers the remaining time before closure, and after covers times at or after closure.
   """
   addedToCyclePeriod: CyclePeriodComparator
+  """
+  Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none.
+  """
+  addedToProjectAt: NullableDateComparator
   """
   Compares the elapsed time from creation to the start of the query's database transaction. The duration is null for completed or canceled issues. Accepts ISO 8601 durations or milliseconds.
   """
@@ -19977,7 +20041,7 @@ type Mutation {
     input: CycleUpdateInput!
   ): CyclePayload!
   """
-  Creates a document in a project, issue, or release, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body.
+  Creates a document in a project, team, issue, or release, as a page under another document with parentDocumentId, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body.
   """
   documentCreate(
     """
@@ -22797,7 +22861,7 @@ type Mutation {
     input: TeamCreateInput!
   ): TeamPayload!
   """
-  Permanently deletes all cycles for a team and disables cycles. Issues are kept, but their cycle associations are removed. Requires permission to manage the team.
+  Permanently deletes all cycles for a team. Cycles must be disabled on the team first. Issues are kept, but their cycle associations are removed. Requires permission to manage the team.
   """
   teamCyclesDelete(
     """
@@ -24759,6 +24823,10 @@ input NullableIssueFilter {
   Conditions on when the issue joined its cycle. before includes the cycle’s first 24 hours; during covers the remaining time before closure, and after covers times at or after closure.
   """
   addedToCyclePeriod: CyclePeriodComparator
+  """
+  Conditions on when the issue joined its current project. Changing projects resets this time; removing the project clears it. Issues added to a project before this time was recorded have none.
+  """
+  addedToProjectAt: NullableDateComparator
   """
   Compares the elapsed time from creation to the start of the query's database transaction. The duration is null for completed or canceled issues. Accepts ISO 8601 durations or milliseconds.
   """
@@ -44802,6 +44870,10 @@ type ViewPreferencesValues {
   The release pipelines view ordering. Values: title, type, releases, latestRelease.
   """
   releasePipelinesViewOrdering: String
+  """
+  Whether agent and bot reviews without a decision, such as comments and running reviews, show on review list items. Approvals and change requests always show. Null if the preference is unset.
+  """
+  reviewFieldAgentActivity: Boolean
   """
   Whether to show the review avatar field.
   """

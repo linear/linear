@@ -4517,9 +4517,11 @@ export class Document extends Request {
   private _issue?: L.DocumentFragment["issue"];
   private _lastAppliedTemplate?: L.DocumentFragment["lastAppliedTemplate"];
   private _owner?: L.DocumentFragment["owner"];
+  private _parentDocument?: L.DocumentFragment["parentDocument"];
   private _personalUser?: L.DocumentFragment["personalUser"];
   private _project?: L.DocumentFragment["project"];
   private _release?: L.DocumentFragment["release"];
+  private _team?: L.DocumentFragment["team"];
   private _updatedBy?: L.DocumentFragment["updatedBy"];
 
   public constructor(request: LinearRequest, data: L.DocumentFragment) {
@@ -4534,6 +4536,7 @@ export class Document extends Request {
     this.id = data.id;
     this.slugId = data.slugId;
     this.sortOrder = data.sortOrder;
+    this.subDocumentSortOrder = data.subDocumentSortOrder ?? undefined;
     this.title = data.title;
     this.trashed = data.trashed ?? undefined;
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
@@ -4545,9 +4548,11 @@ export class Document extends Request {
     this._issue = data.issue ?? undefined;
     this._lastAppliedTemplate = data.lastAppliedTemplate ?? undefined;
     this._owner = data.owner ?? undefined;
+    this._parentDocument = data.parentDocument ?? undefined;
     this._personalUser = data.personalUser ?? undefined;
     this._project = data.project ?? undefined;
     this._release = data.release ?? undefined;
+    this._team = data.team ?? undefined;
     this._updatedBy = data.updatedBy ?? undefined;
   }
 
@@ -4571,6 +4576,8 @@ export class Document extends Request {
   public slugId: string;
   /** The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list. */
   public sortOrder: number;
+  /** The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page. */
+  public subDocumentSortOrder?: number | null;
   /** The title of the document. An empty string indicates an untitled document. */
   public title: string;
   /** True if the document is in the trash; null otherwise. Trashed documents are archived and can be restored. */
@@ -4625,6 +4632,14 @@ export class Document extends Request {
   public get ownerId(): string | undefined {
     return this._owner?.id;
   }
+  /** The document this page (sub-document) is nested under. Null for a top-level document. */
+  public get parentDocument(): LinearFetch<Document> | undefined {
+    return this._parentDocument?.id ? new DocumentQuery(this._request).fetch(this._parentDocument?.id) : undefined;
+  }
+  /** The ID of document this page (sub-document) is nested under. null for a top-level document. */
+  public get parentDocumentId(): string | undefined {
+    return this._parentDocument?.id;
+  }
   /** The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type. */
   public get personalUser(): LinearFetch<User> | undefined {
     return this._personalUser?.id ? new UserQuery(this._request).fetch(this._personalUser?.id) : undefined;
@@ -4649,6 +4664,14 @@ export class Document extends Request {
   public get releaseId(): string | undefined {
     return this._release?.id;
   }
+  /** The team that the document is associated with. Null if the document belongs to a different parent entity type. */
+  public get team(): LinearFetch<Team> | undefined {
+    return this._team?.id ? new TeamQuery(this._request).fetch(this._team?.id) : undefined;
+  }
+  /** The ID of team that the document is associated with. null if the document belongs to a different parent entity type. */
+  public get teamId(): string | undefined {
+    return this._team?.id;
+  }
   /** The user who last updated the document. Null if the user's account has been deleted. */
   public get updatedBy(): LinearFetch<User> | undefined {
     return this._updatedBy?.id ? new UserQuery(this._request).fetch(this._updatedBy?.id) : undefined;
@@ -4665,7 +4688,7 @@ export class Document extends Request {
   public subscribers(variables?: Omit<L.Document_SubscribersQueryVariables, "id">) {
     return new Document_SubscribersQuery(this._request, this.id, variables).fetch(variables);
   }
-  /** Creates a document in a project, issue, or release, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body. */
+  /** Creates a document in a project, team, issue, or release, as a page under another document with parentDocumentId, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body. */
   public create(input: L.DocumentCreateInput) {
     return new CreateDocumentMutation(this._request).fetch(input);
   }
@@ -5149,9 +5172,11 @@ export class DocumentSearchResult extends Request {
   private _issue?: L.DocumentSearchResultFragment["issue"];
   private _lastAppliedTemplate?: L.DocumentSearchResultFragment["lastAppliedTemplate"];
   private _owner?: L.DocumentSearchResultFragment["owner"];
+  private _parentDocument?: L.DocumentSearchResultFragment["parentDocument"];
   private _personalUser?: L.DocumentSearchResultFragment["personalUser"];
   private _project?: L.DocumentSearchResultFragment["project"];
   private _release?: L.DocumentSearchResultFragment["release"];
+  private _team?: L.DocumentSearchResultFragment["team"];
   private _updatedBy?: L.DocumentSearchResultFragment["updatedBy"];
 
   public constructor(request: LinearRequest, data: L.DocumentSearchResultFragment) {
@@ -5167,6 +5192,7 @@ export class DocumentSearchResult extends Request {
     this.metadata = data.metadata;
     this.slugId = data.slugId;
     this.sortOrder = data.sortOrder;
+    this.subDocumentSortOrder = data.subDocumentSortOrder ?? undefined;
     this.title = data.title;
     this.trashed = data.trashed ?? undefined;
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
@@ -5178,9 +5204,11 @@ export class DocumentSearchResult extends Request {
     this._issue = data.issue ?? undefined;
     this._lastAppliedTemplate = data.lastAppliedTemplate ?? undefined;
     this._owner = data.owner ?? undefined;
+    this._parentDocument = data.parentDocument ?? undefined;
     this._personalUser = data.personalUser ?? undefined;
     this._project = data.project ?? undefined;
     this._release = data.release ?? undefined;
+    this._team = data.team ?? undefined;
     this._updatedBy = data.updatedBy ?? undefined;
   }
 
@@ -5206,6 +5234,8 @@ export class DocumentSearchResult extends Request {
   public slugId: string;
   /** The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list. */
   public sortOrder: number;
+  /** The position of the page among the other pages of its parent document, with lower values first. Null if the document is not a page. */
+  public subDocumentSortOrder?: number | null;
   /** The title of the document. An empty string indicates an untitled document. */
   public title: string;
   /** True if the document is in the trash; null otherwise. Trashed documents are archived and can be restored. */
@@ -5260,6 +5290,14 @@ export class DocumentSearchResult extends Request {
   public get ownerId(): string | undefined {
     return this._owner?.id;
   }
+  /** The document this page (sub-document) is nested under. Null for a top-level document. */
+  public get parentDocument(): LinearFetch<Document> | undefined {
+    return this._parentDocument?.id ? new DocumentQuery(this._request).fetch(this._parentDocument?.id) : undefined;
+  }
+  /** The ID of document this page (sub-document) is nested under. null for a top-level document. */
+  public get parentDocumentId(): string | undefined {
+    return this._parentDocument?.id;
+  }
   /** The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type. */
   public get personalUser(): LinearFetch<User> | undefined {
     return this._personalUser?.id ? new UserQuery(this._request).fetch(this._personalUser?.id) : undefined;
@@ -5283,6 +5321,14 @@ export class DocumentSearchResult extends Request {
   /** The ID of release that the document is associated with. null if the document belongs to a different parent entity type. */
   public get releaseId(): string | undefined {
     return this._release?.id;
+  }
+  /** The team that the document is associated with. Null if the document belongs to a different parent entity type. */
+  public get team(): LinearFetch<Team> | undefined {
+    return this._team?.id ? new TeamQuery(this._request).fetch(this._team?.id) : undefined;
+  }
+  /** The ID of team that the document is associated with. null if the document belongs to a different parent entity type. */
+  public get teamId(): string | undefined {
+    return this._team?.id;
   }
   /** The user who last updated the document. Null if the user's account has been deleted. */
   public get updatedBy(): LinearFetch<User> | undefined {
@@ -22245,6 +22291,7 @@ export class ViewPreferencesValues extends Request {
     this.releasePipelineFieldType = data.releasePipelineFieldType ?? undefined;
     this.releasePipelineGrouping = data.releasePipelineGrouping ?? undefined;
     this.releasePipelinesViewOrdering = data.releasePipelinesViewOrdering ?? undefined;
+    this.reviewFieldAgentActivity = data.reviewFieldAgentActivity ?? undefined;
     this.reviewFieldAvatar = data.reviewFieldAvatar ?? undefined;
     this.reviewFieldChecks = data.reviewFieldChecks ?? undefined;
     this.reviewFieldGithubTeam = data.reviewFieldGithubTeam ?? undefined;
@@ -22693,6 +22740,8 @@ export class ViewPreferencesValues extends Request {
   public releasePipelineGrouping?: string | null;
   /** The release pipelines view ordering. Values: title, type, releases, latestRelease. */
   public releasePipelinesViewOrdering?: string | null;
+  /** Whether agent and bot reviews without a decision, such as comments and running reviews, show on review list items. Approvals and change requests always show. Null if the preference is unset. */
+  public reviewFieldAgentActivity?: boolean | null;
   /** Whether to show the review avatar field. */
   public reviewFieldAvatar?: boolean | null;
   /** No longer used. Previously controlled the review checks field. */
@@ -49884,7 +49933,7 @@ export class LinearSdk extends Request {
     return new UpdateCycleMutation(this._request).fetch(id, input);
   }
   /**
-   * Creates a document in a project, issue, or release, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body.
+   * Creates a document in a project, team, issue, or release, as a page under another document with parentDocumentId, or in your private documents with personalUserId, with optional initial Markdown content. The returned document includes its assigned UUID and metadata; select content to read the resulting body.
    *
    * @param input - required input to pass to createDocument
    * @returns DocumentPayload
@@ -52338,7 +52387,7 @@ export class LinearSdk extends Request {
     return new CreateTeamMutation(this._request).fetch(input, variables);
   }
   /**
-   * Permanently deletes all cycles for a team and disables cycles. Issues are kept, but their cycle associations are removed. Requires permission to manage the team.
+   * Permanently deletes all cycles for a team. Cycles must be disabled on the team first. Issues are kept, but their cycle associations are removed. Requires permission to manage the team.
    *
    * @param id - required id to pass to deleteTeamCycles
    * @returns TeamPayload

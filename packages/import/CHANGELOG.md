@@ -1,5 +1,14 @@
 # Change Log
 
+## 4.0.11
+
+### Patch Changes
+
+- 2440c73: fix(import): keep created and resolved dates from Jira CSV exports, so issues in Jira's "Done" status category import as completed instead of in Backlog.
+- 0018504: Keep Asana notes and Pivotal Tracker descriptions as written instead of converting them as Jira wiki markup, which broke URLs, emails, and Markdown links
+- Updated dependencies
+  - @linear/sdk@104.1.0
+
 ## 4.0.10
 
 ### Patch Changes
