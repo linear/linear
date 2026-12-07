@@ -1,5 +1,6 @@
 import csv from "csvtojson";
 import type { Importer, ImportResult, IssuePriority } from "../../types.ts";
+import { parseCalendarDate } from "../../utils/parseCalendarDate.ts";
 import { safeParseInt } from "../../utils/parseInt.ts";
 
 type GitLabStatus = "opened" | "closed";
@@ -61,7 +62,7 @@ export class GitLabCsvImporter implements Importer {
         completedAt: row.State === "closed" && !!row["Closed At (UTC)"] ? new Date(row["Closed At (UTC)"]) : undefined,
         labels,
         priority: !!weight ? normalizedWeights.get(weight) : undefined,
-        dueDate: !!row["Due Date"] ? new Date(row["Due Date"]) : undefined,
+        dueDate: parseCalendarDate(row["Due Date"]),
         estimate: !!timeEstimateSeconds ? convertTimeEstimateToPoints(timeEstimateSeconds) : undefined,
       });
 
