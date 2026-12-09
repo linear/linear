@@ -3069,7 +3069,7 @@ export class CustomerNeed extends Request {
   public priority: number;
   /** When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp. */
   public updatedAt: Date;
-  /** The URL of the source attachment linked to this need, if any. Returns the URL from either the issue attachment or project attachment. Null if the need has no attached source. */
+  /** The URL of the source attachment linked to this need, if any. Prefers the request-owned source, otherwise returns the issue or project attachment URL. Null if the need has no attached source. */
   public url?: string | null;
   /** The project attachment linked to this need. Populated when the need originates from an intake source or when a URL is manually provided for a project-level need. Provides a link back to the original source of the customer feedback. Mutually exclusive with attachment. */
   public projectAttachment?: ProjectAttachment | null;
@@ -4513,6 +4513,7 @@ export class DependencyPackageMetadataResult extends Request {
  */
 export class Document extends Request {
   private _creator?: L.DocumentFragment["creator"];
+  private _cycle?: L.DocumentFragment["cycle"];
   private _initiative?: L.DocumentFragment["initiative"];
   private _issue?: L.DocumentFragment["issue"];
   private _lastAppliedTemplate?: L.DocumentFragment["lastAppliedTemplate"];
@@ -4534,6 +4535,7 @@ export class Document extends Request {
     this.hiddenAt = parseDate(data.hiddenAt) ?? undefined;
     this.icon = data.icon ?? undefined;
     this.id = data.id;
+    this.isWorkspaceLevel = data.isWorkspaceLevel;
     this.slugId = data.slugId;
     this.sortOrder = data.sortOrder;
     this.subDocumentSortOrder = data.subDocumentSortOrder ?? undefined;
@@ -4541,9 +4543,11 @@ export class Document extends Request {
     this.trashed = data.trashed ?? undefined;
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
     this.url = data.url;
+    this.teamPinnedResources = data.teamPinnedResources.map(node => new TeamPinnedResource(request, node));
     this.generalAccess = data.generalAccess ?? undefined;
     this.workspaceAccess = data.workspaceAccess ?? undefined;
     this._creator = data.creator ?? undefined;
+    this._cycle = data.cycle ?? undefined;
     this._initiative = data.initiative ?? undefined;
     this._issue = data.issue ?? undefined;
     this._lastAppliedTemplate = data.lastAppliedTemplate ?? undefined;
@@ -4572,6 +4576,8 @@ export class Document extends Request {
   public icon?: string | null;
   /** The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations. */
   public id: string;
+  /** Whether the document is at the workspace level, outside any team, project, or other parent entity. A page under a workspace document is at the workspace level too. */
+  public isWorkspaceLevel: boolean;
   /** Unique short identifier used in the document’s URL. */
   public slugId: string;
   /** The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list. */
@@ -4586,6 +4592,8 @@ export class Document extends Request {
   public updatedAt: Date;
   /** The canonical url for the document. */
   public url: string;
+  /** References to team homes where the document is pinned. */
+  public teamPinnedResources: TeamPinnedResource[];
   /** What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access. */
   public generalAccess?: L.DocumentShareRole | null;
   /** What people who can open a document in a public team, or in a project with a public team, but are not members of its teams can do with it: edit, comment, or view. Never above general access. Null means the same as general access, and is always null on a personal document. */
@@ -4597,6 +4605,14 @@ export class Document extends Request {
   /** The ID of user who created the document. null if the creator's account has been deleted. */
   public get creatorId(): string | undefined {
     return this._creator?.id;
+  }
+  /** The cycle that the document is associated with. Null if the document belongs to a different parent entity type. */
+  public get cycle(): LinearFetch<Cycle> | undefined {
+    return this._cycle?.id ? new CycleQuery(this._request).fetch(this._cycle?.id) : undefined;
+  }
+  /** The ID of cycle that the document is associated with. null if the document belongs to a different parent entity type. */
+  public get cycleId(): string | undefined {
+    return this._cycle?.id;
   }
   /** The initiative that the document is associated with. Null if the document belongs to a different parent entity type. */
   public get initiative(): LinearFetch<Initiative> | undefined {
@@ -5168,6 +5184,7 @@ export class DocumentSearchPayload extends Request {
  */
 export class DocumentSearchResult extends Request {
   private _creator?: L.DocumentSearchResultFragment["creator"];
+  private _cycle?: L.DocumentSearchResultFragment["cycle"];
   private _initiative?: L.DocumentSearchResultFragment["initiative"];
   private _issue?: L.DocumentSearchResultFragment["issue"];
   private _lastAppliedTemplate?: L.DocumentSearchResultFragment["lastAppliedTemplate"];
@@ -5189,6 +5206,7 @@ export class DocumentSearchResult extends Request {
     this.hiddenAt = parseDate(data.hiddenAt) ?? undefined;
     this.icon = data.icon ?? undefined;
     this.id = data.id;
+    this.isWorkspaceLevel = data.isWorkspaceLevel;
     this.metadata = data.metadata;
     this.slugId = data.slugId;
     this.sortOrder = data.sortOrder;
@@ -5197,9 +5215,11 @@ export class DocumentSearchResult extends Request {
     this.trashed = data.trashed ?? undefined;
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
     this.url = data.url;
+    this.teamPinnedResources = data.teamPinnedResources.map(node => new TeamPinnedResource(request, node));
     this.generalAccess = data.generalAccess ?? undefined;
     this.workspaceAccess = data.workspaceAccess ?? undefined;
     this._creator = data.creator ?? undefined;
+    this._cycle = data.cycle ?? undefined;
     this._initiative = data.initiative ?? undefined;
     this._issue = data.issue ?? undefined;
     this._lastAppliedTemplate = data.lastAppliedTemplate ?? undefined;
@@ -5228,6 +5248,8 @@ export class DocumentSearchResult extends Request {
   public icon?: string | null;
   /** The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations. */
   public id: string;
+  /** Whether the document is at the workspace level, outside any team, project, or other parent entity. A page under a workspace document is at the workspace level too. */
+  public isWorkspaceLevel: boolean;
   /** score reflects relevance by default, or can contain timestamp milliseconds when orderBy selects createdAt or updatedAt. Compare scores only within the same query and ordering. context is an empty object retained for compatibility. */
   public metadata: L.Scalars["JSONObject"];
   /** Unique short identifier used in the document’s URL. */
@@ -5244,6 +5266,8 @@ export class DocumentSearchResult extends Request {
   public updatedAt: Date;
   /** The canonical url for the document. */
   public url: string;
+  /** References to team homes where the document is pinned. */
+  public teamPinnedResources: TeamPinnedResource[];
   /** What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access. */
   public generalAccess?: L.DocumentShareRole | null;
   /** What people who can open a document in a public team, or in a project with a public team, but are not members of its teams can do with it: edit, comment, or view. Never above general access. Null means the same as general access, and is always null on a personal document. */
@@ -5255,6 +5279,14 @@ export class DocumentSearchResult extends Request {
   /** The ID of user who created the document. null if the creator's account has been deleted. */
   public get creatorId(): string | undefined {
     return this._creator?.id;
+  }
+  /** The cycle that the document is associated with. Null if the document belongs to a different parent entity type. */
+  public get cycle(): LinearFetch<Cycle> | undefined {
+    return this._cycle?.id ? new CycleQuery(this._request).fetch(this._cycle?.id) : undefined;
+  }
+  /** The ID of cycle that the document is associated with. null if the document belongs to a different parent entity type. */
+  public get cycleId(): string | undefined {
+    return this._cycle?.id;
   }
   /** The initiative that the document is associated with. Null if the document belongs to a different parent entity type. */
   public get initiative(): LinearFetch<Initiative> | undefined {
@@ -19750,6 +19782,8 @@ export class Team extends Request {
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
     this.viewerCanJoin = data.viewerCanJoin;
     this.viewerCanLeave = data.viewerCanLeave;
+    this.pinnedResources = data.pinnedResources.map(node => new TeamPinnedResource(request, node));
+    this.resourceSections = data.resourceSections.map(node => new TeamResourceSection(request, node));
     this.visibility = data.visibility;
     this._activeCycle = data.activeCycle ?? undefined;
     this._defaultIssueState = data.defaultIssueState ?? undefined;
@@ -19881,6 +19915,10 @@ export class Team extends Request {
   public viewerCanJoin: boolean;
   /** Whether the viewer can remove themselves from the team. False when the viewer is not a member, the team is SCIM-managed, the viewer is an app user the team does not accept, or leaving would leave the viewer without an active team. Otherwise mirrors the checks `teamMembershipDelete` applies to a viewer leaving on their own. */
   public viewerCanLeave: boolean;
+  /** Documents and external links pinned to the team home, optionally grouped under sections. */
+  public pinnedResources: TeamPinnedResource[];
+  /** Sections shown on the team home that group pinned resources. */
+  public resourceSections: TeamResourceSection[];
   /** The visibility of the team. Returns public for teams visible to all workspace members, private for teams visible only to members, and restricted for non-private teams inside a private-team boundary. */
   public visibility: L.TeamVisibility;
   /** The cycle containing the current time. Null if the team has no active cycle. */
@@ -20476,8 +20514,10 @@ export class TeamPinnedResource extends Request {
   public constructor(request: LinearRequest, data: L.TeamPinnedResourceFragment) {
     super(request);
     this.archivedAt = parseDate(data.archivedAt) ?? undefined;
+    this.cardSortOrder = data.cardSortOrder ?? undefined;
     this.createdAt = parseDate(data.createdAt) ?? new Date();
     this.id = data.id;
+    this.showAsCard = data.showAsCard;
     this.sortOrder = data.sortOrder;
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
     this.section = data.section ? new TeamResourceSection(request, data.section) : undefined;
@@ -20490,10 +20530,14 @@ export class TeamPinnedResource extends Request {
 
   /** When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true. */
   public archivedAt?: Date | null;
+  /** Sort order of this pin among the key documents of its home. Null orders the card by its sortOrder. */
+  public cardSortOrder?: number | null;
   /** The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time. */
   public createdAt: Date;
   /** The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations. */
   public id: string;
+  /** Whether the pin shows as a card under the home's key documents instead of a row. Only document pins can be cards. */
+  public showAsCard: boolean;
   /** Sort order of this pin among pins with the same team and section (including pins without a section). */
   public sortOrder: number;
   /** When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp. */
@@ -20542,6 +20586,42 @@ export class TeamPinnedResource extends Request {
   public get updatedById(): string | undefined {
     return this._updatedBy?.id;
   }
+
+  /** Pins an existing document or external link to a team home. */
+  public create(input: L.TeamPinnedResourceCreateInput) {
+    return new CreateTeamPinnedResourceMutation(this._request).fetch(input);
+  }
+  /** Removes a pinned resource from a team home. */
+  public delete() {
+    return new DeleteTeamPinnedResourceMutation(this._request).fetch(this.id);
+  }
+  /** Updates a pinned resource (section and/or order). */
+  public update(input: L.TeamPinnedResourceUpdateInput) {
+    return new UpdateTeamPinnedResourceMutation(this._request).fetch(this.id, input);
+  }
+}
+/**
+ * The result of a team pinned resource mutation.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.TeamPinnedResourcePayloadFragment response data
+ */
+export class TeamPinnedResourcePayload extends Request {
+  public constructor(request: LinearRequest, data: L.TeamPinnedResourcePayloadFragment) {
+    super(request);
+    this.lastSyncId = data.lastSyncId;
+    this.success = data.success;
+    this.teamPinnedResource = data.teamPinnedResource
+      ? new TeamPinnedResource(request, data.teamPinnedResource)
+      : undefined;
+  }
+
+  /** Synchronization cursor used by Linear clients. External integrations can ignore this field. */
+  public lastSyncId: number;
+  /** Whether the operation succeeded. */
+  public success: boolean;
+  /** The pin that was created or updated. */
+  public teamPinnedResource?: TeamPinnedResource | null;
 }
 /**
  * A titled section on a team home that groups pinned resources (documents and external links). Sections are specific to the team home and do not change where resources live in their source team or project.
@@ -20559,6 +20639,7 @@ export class TeamResourceSection extends Request {
     this.archivedAt = parseDate(data.archivedAt) ?? undefined;
     this.createdAt = parseDate(data.createdAt) ?? new Date();
     this.id = data.id;
+    this.isDefault = data.isDefault;
     this.sortOrder = data.sortOrder;
     this.title = data.title;
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
@@ -20573,6 +20654,8 @@ export class TeamResourceSection extends Request {
   public createdAt: Date;
   /** The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations. */
   public id: string;
+  /** Whether this is the default section of the team home. A team home has at most one default section, and the server owns it. */
+  public isDefault: boolean;
   /** Sort order of this section among other sections on the same team home. */
   public sortOrder: number;
   /** The section title shown on the team home. */
@@ -20603,6 +20686,42 @@ export class TeamResourceSection extends Request {
   public get updatedById(): string | undefined {
     return this._updatedBy?.id;
   }
+
+  /** Creates a titled section on a team home for grouping pinned resources. */
+  public create(input: L.TeamResourceSectionCreateInput) {
+    return new CreateTeamResourceSectionMutation(this._request).fetch(input);
+  }
+  /** Deletes a team resource section. Its pins that are not cards are removed from the team home, and its cards stay. */
+  public delete() {
+    return new DeleteTeamResourceSectionMutation(this._request).fetch(this.id);
+  }
+  /** Updates a team resource section. */
+  public update(input: L.TeamResourceSectionUpdateInput) {
+    return new UpdateTeamResourceSectionMutation(this._request).fetch(this.id, input);
+  }
+}
+/**
+ * The result of a team resource section mutation.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.TeamResourceSectionPayloadFragment response data
+ */
+export class TeamResourceSectionPayload extends Request {
+  public constructor(request: LinearRequest, data: L.TeamResourceSectionPayloadFragment) {
+    super(request);
+    this.lastSyncId = data.lastSyncId;
+    this.success = data.success;
+    this.teamResourceSection = data.teamResourceSection
+      ? new TeamResourceSection(request, data.teamResourceSection)
+      : undefined;
+  }
+
+  /** Synchronization cursor used by Linear clients. External integrations can ignore this field. */
+  public lastSyncId: number;
+  /** Whether the operation succeeded. */
+  public success: boolean;
+  /** The section that was created or updated. */
+  public teamResourceSection?: TeamResourceSection | null;
 }
 /**
  * Team properties including parent information for guidance rules.
@@ -21309,6 +21428,218 @@ export class UsageAlertNotification extends Request {
   /** The ID of recipient user of this notification. */
   public get userId(): string | undefined {
     return this._user?.id;
+  }
+}
+/**
+ * The workspace's AI credit balance.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.UsageCreditBalanceFragment response data
+ */
+export class UsageCreditBalance extends Request {
+  public constructor(request: LinearRequest, data: L.UsageCreditBalanceFragment) {
+    super(request);
+    this.balanceUsd = data.balanceUsd;
+  }
+
+  /** Credit that any AI feature can use, minus usage billed when no credit was left, in USD. Negative when the workspace owes more than it has. Does not include credit limited to specific features; those grants appear in grants with a non-empty features list. Usage from the last minute or two may not be included yet. */
+  public balanceUsd: number;
+}
+/**
+ * An amount of AI credit added to the workspace.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.UsageCreditGrantFragment response data
+ */
+export class UsageCreditGrant extends Request {
+  public constructor(request: LinearRequest, data: L.UsageCreditGrantFragment) {
+    super(request);
+    this.expiresAt = parseDate(data.expiresAt) ?? new Date();
+    this.id = data.id;
+    this.initialAmountUsd = data.initialAmountUsd;
+    this.remainingAmountUsd = data.remainingAmountUsd;
+    this.startsAt = parseDate(data.startsAt) ?? new Date();
+    this.features = data.features;
+  }
+
+  /** When the grant expires. Any amount still remaining is lost. */
+  public expiresAt: Date;
+  /** The unique identifier of the grant. */
+  public id: string;
+  /** The amount the grant started with, in USD. */
+  public initialAmountUsd: number;
+  /** The amount of the grant not yet spent, in USD. */
+  public remainingAmountUsd: number;
+  /** When the grant became available. */
+  public startsAt: Date;
+  /** Features this grant can pay for. Empty means any AI feature. */
+  public features: L.UsageFeature[];
+}
+/**
+ * A page of results. Read `nodes` for the resources, or `edges` if you also need a cursor for each result. Use `pageInfo` to fetch further pages; a connection may contain fewer results than the requested page size.
+ *
+ * @param request - function to call the graphql client
+ * @param fetch - function to trigger a refetch of this UsageCreditGrantConnection model
+ * @param data - UsageCreditGrantConnection response data
+ */
+export class UsageCreditGrantConnection extends Connection<UsageCreditGrant> {
+  public constructor(
+    request: LinearRequest,
+    fetch: (connection?: LinearConnectionVariables) => LinearFetch<LinearConnection<UsageCreditGrant> | undefined>,
+    data: L.UsageCreditGrantConnectionFragment
+  ) {
+    super(
+      request,
+      fetch,
+      data.nodes.map(node => new UsageCreditGrant(request, node)),
+      new PageInfo(request, data.pageInfo)
+    );
+  }
+}
+/**
+ * A usage session and its billed spend in the requested period. Multiple usage sessions can refer to the same coding session.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.UsageSessionSpendFragment response data
+ */
+export class UsageSessionSpend extends Request {
+  private _agentSession?: L.UsageSessionSpendFragment["agentSession"];
+  private _issue?: L.UsageSessionSpendFragment["issue"];
+  private _team?: L.UsageSessionSpendFragment["team"];
+  private _user?: L.UsageSessionSpendFragment["user"];
+
+  public constructor(request: LinearRequest, data: L.UsageSessionSpendFragment) {
+    super(request);
+    this.agentSessionId = data.agentSessionId ?? undefined;
+    this.amountUsd = data.amountUsd;
+    this.id = data.id;
+    this.issueId = data.issueId ?? undefined;
+    this.lastActivityAt = parseDate(data.lastActivityAt) ?? new Date();
+    this.loopId = data.loopId ?? undefined;
+    this.startedAt = parseDate(data.startedAt) ?? new Date();
+    this.teamId = data.teamId ?? undefined;
+    this.totalAmountUsd = data.totalAmountUsd;
+    this.userId = data.userId ?? undefined;
+    this.loop = data.loop ? new WorkflowDefinition(request, data.loop) : undefined;
+    this.feature = data.feature;
+    this._agentSession = data.agentSession ?? undefined;
+    this._issue = data.issue ?? undefined;
+    this._team = data.team ?? undefined;
+    this._user = data.user ?? undefined;
+  }
+
+  /** The coding session ID, for Linear Code sessions. */
+  public agentSessionId?: string | null;
+  /** Billed spend for this usage session in the requested period, in USD, regardless of whether it is covered by credit. */
+  public amountUsd: number;
+  /** The usage session ID. */
+  public id: string;
+  /** The issue a coding session worked on. */
+  public issueId?: string | null;
+  /** When the session last had billed activity. Can be after the period end. */
+  public lastActivityAt: Date;
+  /** The Loop ID, for Loop runs. */
+  public loopId?: string | null;
+  /** When the session started. Can be before the period start. */
+  public startedAt: Date;
+  /** The team the session's spend is attributed to. Null for spend with no team. */
+  public teamId?: string | null;
+  /** Total billed spend for this usage session, including outside the requested period, in USD. */
+  public totalAmountUsd: number;
+  /** The user who started the session. Null for Loop runs and workspace spend, such as triage autopilot. */
+  public userId?: string | null;
+  /** The Loop. Null when absent, deleted or inaccessible to the caller. */
+  public loop?: WorkflowDefinition | null;
+  /** The feature the session's spend was billed to. */
+  public feature: L.UsageFeature;
+  /** The coding session. Null when absent, deleted or inaccessible to the caller. */
+  public get agentSession(): LinearFetch<AgentSession> | undefined {
+    return this._agentSession?.id ? new AgentSessionQuery(this._request).fetch(this._agentSession?.id) : undefined;
+  }
+  /** The issue. Null when absent, deleted or inaccessible to the caller. */
+  public get issue(): LinearFetch<Issue> | undefined {
+    return this._issue?.id ? new IssueQuery(this._request).fetch(this._issue?.id) : undefined;
+  }
+  /** The team. Null when absent, deleted or inaccessible to the caller. */
+  public get team(): LinearFetch<Team> | undefined {
+    return this._team?.id ? new TeamQuery(this._request).fetch(this._team?.id) : undefined;
+  }
+  /** The user. Null when absent, deleted or inaccessible to the caller. */
+  public get user(): LinearFetch<User> | undefined {
+    return this._user?.id ? new UserQuery(this._request).fetch(this._user?.id) : undefined;
+  }
+}
+/**
+ * A page of results. Read `nodes` for the resources, or `edges` if you also need a cursor for each result. Use `pageInfo` to fetch further pages; a connection may contain fewer results than the requested page size.
+ *
+ * @param request - function to call the graphql client
+ * @param fetch - function to trigger a refetch of this UsageSessionSpendConnection model
+ * @param data - UsageSessionSpendConnection response data
+ */
+export class UsageSessionSpendConnection extends Connection<UsageSessionSpend> {
+  public constructor(
+    request: LinearRequest,
+    fetch: (connection?: LinearConnectionVariables) => LinearFetch<LinearConnection<UsageSessionSpend> | undefined>,
+    data: L.UsageSessionSpendConnectionFragment
+  ) {
+    super(
+      request,
+      fetch,
+      data.nodes.map(node => new UsageSessionSpend(request, node)),
+      new PageInfo(request, data.pageInfo)
+    );
+  }
+}
+/**
+ * Billed AI spend in one time bucket and attribution group.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.UsageSpendRowFragment response data
+ */
+export class UsageSpendRow extends Request {
+  private _team?: L.UsageSpendRowFragment["team"];
+  private _user?: L.UsageSpendRowFragment["user"];
+
+  public constructor(request: LinearRequest, data: L.UsageSpendRowFragment) {
+    super(request);
+    this.amountUsd = data.amountUsd;
+    this.endsAt = parseDate(data.endsAt) ?? new Date();
+    this.loopId = data.loopId ?? undefined;
+    this.sessionCount = data.sessionCount;
+    this.startsAt = parseDate(data.startsAt) ?? new Date();
+    this.teamId = data.teamId ?? undefined;
+    this.userId = data.userId ?? undefined;
+    this.loop = data.loop ? new WorkflowDefinition(request, data.loop) : undefined;
+    this.feature = data.feature ?? undefined;
+    this._team = data.team ?? undefined;
+    this._user = data.user ?? undefined;
+  }
+
+  /** Billed spend in this bucket and group, in USD, regardless of whether it is covered by credit. */
+  public amountUsd: number;
+  /** End of the time bucket, exclusive, clipped to the requested period end. */
+  public endsAt: Date;
+  /** The Loop ID, when grouped by source and spend came from a Loop run. */
+  public loopId?: string | null;
+  /** Distinct usage sessions with spend in this bucket and group. */
+  public sessionCount: number;
+  /** Start of the time bucket, clipped to the requested period start. */
+  public startsAt: Date;
+  /** The team ID, when grouped by team. Null for spend with no team. */
+  public teamId?: string | null;
+  /** The user ID, when grouped by source and a user started the spend. */
+  public userId?: string | null;
+  /** The Loop. Null when absent, deleted or inaccessible to the caller. */
+  public loop?: WorkflowDefinition | null;
+  /** The feature, when grouped by feature. */
+  public feature?: L.UsageFeature | null;
+  /** The team. Null when absent, deleted or inaccessible to the caller. */
+  public get team(): LinearFetch<Team> | undefined {
+    return this._team?.id ? new TeamQuery(this._request).fetch(this._team?.id) : undefined;
+  }
+  /** The user. Null when absent, deleted or inaccessible to the caller. */
+  public get user(): LinearFetch<User> | undefined {
+    return this._user?.id ? new UserQuery(this._request).fetch(this._user?.id) : undefined;
   }
 }
 /**
@@ -22292,6 +22623,7 @@ export class ViewPreferencesValues extends Request {
     this.releasePipelineGrouping = data.releasePipelineGrouping ?? undefined;
     this.releasePipelinesViewOrdering = data.releasePipelinesViewOrdering ?? undefined;
     this.reviewFieldAgentActivity = data.reviewFieldAgentActivity ?? undefined;
+    this.reviewFieldAutopilot = data.reviewFieldAutopilot ?? undefined;
     this.reviewFieldAvatar = data.reviewFieldAvatar ?? undefined;
     this.reviewFieldChecks = data.reviewFieldChecks ?? undefined;
     this.reviewFieldGithubTeam = data.reviewFieldGithubTeam ?? undefined;
@@ -22742,6 +23074,8 @@ export class ViewPreferencesValues extends Request {
   public releasePipelinesViewOrdering?: string | null;
   /** Whether agent and bot reviews without a decision, such as comments and running reviews, show on review list items. Approvals and change requests always show. Null if the preference is unset. */
   public reviewFieldAgentActivity?: boolean | null;
+  /** Whether to show the Autopilot indicator on review list items. It does not turn Autopilot on or off. Null if the preference is unset. */
+  public reviewFieldAutopilot?: boolean | null;
   /** Whether to show the review avatar field. */
   public reviewFieldAvatar?: boolean | null;
   /** No longer used. Previously controlled the review checks field. */
@@ -23828,6 +24162,211 @@ export class WorkspaceAnnouncementNotification extends Request {
   public get userId(): string | undefined {
     return this._user?.id;
   }
+}
+/**
+ * References a workspace-level document or external link pinned to the workspace home. Pinning does not move the underlying resource.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.WorkspacePinnedResourceFragment response data
+ */
+export class WorkspacePinnedResource extends Request {
+  private _creator?: L.WorkspacePinnedResourceFragment["creator"];
+  private _document?: L.WorkspacePinnedResourceFragment["document"];
+  private _entityExternalLink?: L.WorkspacePinnedResourceFragment["entityExternalLink"];
+  private _updatedBy?: L.WorkspacePinnedResourceFragment["updatedBy"];
+
+  public constructor(request: LinearRequest, data: L.WorkspacePinnedResourceFragment) {
+    super(request);
+    this.archivedAt = parseDate(data.archivedAt) ?? undefined;
+    this.cardSortOrder = data.cardSortOrder ?? undefined;
+    this.createdAt = parseDate(data.createdAt) ?? new Date();
+    this.id = data.id;
+    this.showAsCard = data.showAsCard;
+    this.sortOrder = data.sortOrder;
+    this.updatedAt = parseDate(data.updatedAt) ?? new Date();
+    this.section = data.section ? new WorkspaceResourceSection(request, data.section) : undefined;
+    this._creator = data.creator ?? undefined;
+    this._document = data.document ?? undefined;
+    this._entityExternalLink = data.entityExternalLink ?? undefined;
+    this._updatedBy = data.updatedBy ?? undefined;
+  }
+
+  /** When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true. */
+  public archivedAt?: Date | null;
+  /** Sort order of this pin among the key documents of its home. Null orders the card by its sortOrder. */
+  public cardSortOrder?: number | null;
+  /** The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time. */
+  public createdAt: Date;
+  /** The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations. */
+  public id: string;
+  /** Whether the pin shows as a card under the home's key documents instead of a row. Only document pins can be cards. */
+  public showAsCard: boolean;
+  /** Sort order of this pin among pins in the same section (or among pins without a section). */
+  public sortOrder: number;
+  /** When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp. */
+  public updatedAt: Date;
+  /** The section this pin is grouped under on the workspace home. Null if the pin is not in a section. */
+  public section?: WorkspaceResourceSection | null;
+  /** The user who created the pin. Null if the user was deleted. */
+  public get creator(): LinearFetch<User> | undefined {
+    return this._creator?.id ? new UserQuery(this._request).fetch(this._creator?.id) : undefined;
+  }
+  /** The ID of user who created the pin. null if the user was deleted. */
+  public get creatorId(): string | undefined {
+    return this._creator?.id;
+  }
+  /** The pinned document, when the pin targets a document. */
+  public get document(): LinearFetch<Document> | undefined {
+    return this._document?.id ? new DocumentQuery(this._request).fetch(this._document?.id) : undefined;
+  }
+  /** The ID of pinned document, when the pin targets a document. */
+  public get documentId(): string | undefined {
+    return this._document?.id;
+  }
+  /** The pinned external link, when the pin targets a link. */
+  public get entityExternalLink(): LinearFetch<EntityExternalLink> | undefined {
+    return this._entityExternalLink?.id
+      ? new EntityExternalLinkQuery(this._request).fetch(this._entityExternalLink?.id)
+      : undefined;
+  }
+  /** The ID of pinned external link, when the pin targets a link. */
+  public get entityExternalLinkId(): string | undefined {
+    return this._entityExternalLink?.id;
+  }
+  /** The user who last updated the pin. Null if the user was deleted. */
+  public get updatedBy(): LinearFetch<User> | undefined {
+    return this._updatedBy?.id ? new UserQuery(this._request).fetch(this._updatedBy?.id) : undefined;
+  }
+  /** The ID of user who last updated the pin. null if the user was deleted. */
+  public get updatedById(): string | undefined {
+    return this._updatedBy?.id;
+  }
+
+  /** Pins a workspace document or link to the workspace home. */
+  public create(input: L.WorkspacePinnedResourceCreateInput) {
+    return new CreateWorkspacePinnedResourceMutation(this._request).fetch(input);
+  }
+  /** Removes a pin from the workspace home. */
+  public delete() {
+    return new DeleteWorkspacePinnedResourceMutation(this._request).fetch(this.id);
+  }
+  /** Moves or reorders a workspace home pin. */
+  public update(input: L.WorkspacePinnedResourceUpdateInput) {
+    return new UpdateWorkspacePinnedResourceMutation(this._request).fetch(this.id, input);
+  }
+}
+/**
+ * The result of a workspace pinned resource mutation.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.WorkspacePinnedResourcePayloadFragment response data
+ */
+export class WorkspacePinnedResourcePayload extends Request {
+  public constructor(request: LinearRequest, data: L.WorkspacePinnedResourcePayloadFragment) {
+    super(request);
+    this.lastSyncId = data.lastSyncId;
+    this.success = data.success;
+    this.workspacePinnedResource = data.workspacePinnedResource
+      ? new WorkspacePinnedResource(request, data.workspacePinnedResource)
+      : undefined;
+  }
+
+  /** Synchronization cursor used by Linear clients. External integrations can ignore this field. */
+  public lastSyncId: number;
+  /** Whether the operation succeeded. */
+  public success: boolean;
+  /** The pin that was created or updated. */
+  public workspacePinnedResource?: WorkspacePinnedResource | null;
+}
+/**
+ * A titled section on the workspace home that groups pinned resources (documents and external links). Sections only organize the workspace home and do not change where resources live.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.WorkspaceResourceSectionFragment response data
+ */
+export class WorkspaceResourceSection extends Request {
+  private _creator?: L.WorkspaceResourceSectionFragment["creator"];
+  private _updatedBy?: L.WorkspaceResourceSectionFragment["updatedBy"];
+
+  public constructor(request: LinearRequest, data: L.WorkspaceResourceSectionFragment) {
+    super(request);
+    this.archivedAt = parseDate(data.archivedAt) ?? undefined;
+    this.createdAt = parseDate(data.createdAt) ?? new Date();
+    this.id = data.id;
+    this.isDefault = data.isDefault;
+    this.sortOrder = data.sortOrder;
+    this.title = data.title;
+    this.updatedAt = parseDate(data.updatedAt) ?? new Date();
+    this._creator = data.creator ?? undefined;
+    this._updatedBy = data.updatedBy ?? undefined;
+  }
+
+  /** When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true. */
+  public archivedAt?: Date | null;
+  /** The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time. */
+  public createdAt: Date;
+  /** The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations. */
+  public id: string;
+  /** Whether this is the default section of the workspace home. A workspace home has at most one default section, and the server owns it. */
+  public isDefault: boolean;
+  /** Sort order of this section among other sections on the workspace home. */
+  public sortOrder: number;
+  /** The section title shown on the workspace home. */
+  public title: string;
+  /** When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp. */
+  public updatedAt: Date;
+  /** The user who created the section. Null if the creator was deleted. */
+  public get creator(): LinearFetch<User> | undefined {
+    return this._creator?.id ? new UserQuery(this._request).fetch(this._creator?.id) : undefined;
+  }
+  /** The ID of user who created the section. null if the creator was deleted. */
+  public get creatorId(): string | undefined {
+    return this._creator?.id;
+  }
+  /** The user who last updated the section. Null if the user was deleted. */
+  public get updatedBy(): LinearFetch<User> | undefined {
+    return this._updatedBy?.id ? new UserQuery(this._request).fetch(this._updatedBy?.id) : undefined;
+  }
+  /** The ID of user who last updated the section. null if the user was deleted. */
+  public get updatedById(): string | undefined {
+    return this._updatedBy?.id;
+  }
+
+  /** Creates a titled section on the workspace home for grouping pinned resources. */
+  public create(input: L.WorkspaceResourceSectionCreateInput) {
+    return new CreateWorkspaceResourceSectionMutation(this._request).fetch(input);
+  }
+  /** Deletes a workspace home section. Its pins that are not cards are removed from the workspace home, and its cards stay. */
+  public delete() {
+    return new DeleteWorkspaceResourceSectionMutation(this._request).fetch(this.id);
+  }
+  /** Updates a workspace home section. */
+  public update(input: L.WorkspaceResourceSectionUpdateInput) {
+    return new UpdateWorkspaceResourceSectionMutation(this._request).fetch(this.id, input);
+  }
+}
+/**
+ * The result of a workspace resource section mutation.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.WorkspaceResourceSectionPayloadFragment response data
+ */
+export class WorkspaceResourceSectionPayload extends Request {
+  public constructor(request: LinearRequest, data: L.WorkspaceResourceSectionPayloadFragment) {
+    super(request);
+    this.lastSyncId = data.lastSyncId;
+    this.success = data.success;
+    this.workspaceResourceSection = data.workspaceResourceSection
+      ? new WorkspaceResourceSection(request, data.workspaceResourceSection)
+      : undefined;
+  }
+
+  /** Synchronization cursor used by Linear clients. External integrations can ignore this field. */
+  public lastSyncId: number;
+  /** Whether the operation succeeded. */
+  public success: boolean;
+  /** The section that was created or updated. */
+  public workspaceResourceSection?: WorkspaceResourceSection | null;
 }
 /**
  * A fetchable AdministrableTeams Query
@@ -28239,6 +28778,68 @@ export class TeamMembershipsQuery extends Request {
 }
 
 /**
+ * A fetchable TeamPinnedResources Query
+ *
+ * @param request - function to call the graphql client
+ */
+export class TeamPinnedResourcesQuery extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the TeamPinnedResources query and return a TeamPinnedResource list
+   *
+   * @param teamId - required teamId to pass to teamPinnedResources
+   * @returns parsed response from TeamPinnedResourcesQuery
+   */
+  public async fetch(teamId: string): LinearFetch<TeamPinnedResource[]> {
+    const response = await this._request<L.TeamPinnedResourcesQuery, L.TeamPinnedResourcesQueryVariables>(
+      L.TeamPinnedResourcesDocument.toString(),
+      {
+        teamId,
+      }
+    );
+    const data = response.teamPinnedResources;
+
+    return data.map(node => {
+      return new TeamPinnedResource(this._request, node);
+    });
+  }
+}
+
+/**
+ * A fetchable TeamResourceSections Query
+ *
+ * @param request - function to call the graphql client
+ */
+export class TeamResourceSectionsQuery extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the TeamResourceSections query and return a TeamResourceSection list
+   *
+   * @param teamId - required teamId to pass to teamResourceSections
+   * @returns parsed response from TeamResourceSectionsQuery
+   */
+  public async fetch(teamId: string): LinearFetch<TeamResourceSection[]> {
+    const response = await this._request<L.TeamResourceSectionsQuery, L.TeamResourceSectionsQueryVariables>(
+      L.TeamResourceSectionsDocument.toString(),
+      {
+        teamId,
+      }
+    );
+    const data = response.teamResourceSections;
+
+    return data.map(node => {
+      return new TeamResourceSection(this._request, node);
+    });
+  }
+}
+
+/**
  * A fetchable Teams Query
  *
  * @param request - function to call the graphql client
@@ -28908,6 +29509,62 @@ export class WorkflowStatesQuery extends Request {
         ),
       data
     );
+  }
+}
+
+/**
+ * A fetchable WorkspacePinnedResources Query
+ *
+ * @param request - function to call the graphql client
+ */
+export class WorkspacePinnedResourcesQuery extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the WorkspacePinnedResources query and return a WorkspacePinnedResource list
+   *
+   * @returns parsed response from WorkspacePinnedResourcesQuery
+   */
+  public async fetch(): LinearFetch<WorkspacePinnedResource[]> {
+    const response = await this._request<L.WorkspacePinnedResourcesQuery, L.WorkspacePinnedResourcesQueryVariables>(
+      L.WorkspacePinnedResourcesDocument.toString(),
+      {}
+    );
+    const data = response.workspacePinnedResources;
+
+    return data.map(node => {
+      return new WorkspacePinnedResource(this._request, node);
+    });
+  }
+}
+
+/**
+ * A fetchable WorkspaceResourceSections Query
+ *
+ * @param request - function to call the graphql client
+ */
+export class WorkspaceResourceSectionsQuery extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the WorkspaceResourceSections query and return a WorkspaceResourceSection list
+   *
+   * @returns parsed response from WorkspaceResourceSectionsQuery
+   */
+  public async fetch(): LinearFetch<WorkspaceResourceSection[]> {
+    const response = await this._request<L.WorkspaceResourceSectionsQuery, L.WorkspaceResourceSectionsQueryVariables>(
+      L.WorkspaceResourceSectionsDocument.toString(),
+      {}
+    );
+    const data = response.workspaceResourceSections;
+
+    return data.map(node => {
+      return new WorkspaceResourceSection(this._request, node);
+    });
   }
 }
 
@@ -38092,6 +38749,184 @@ export class UpdateTeamMembershipMutation extends Request {
 }
 
 /**
+ * A fetchable CreateTeamPinnedResource Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class CreateTeamPinnedResourceMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the CreateTeamPinnedResource mutation and return a TeamPinnedResourcePayload
+   *
+   * @param input - required input to pass to createTeamPinnedResource
+   * @returns parsed response from CreateTeamPinnedResourceMutation
+   */
+  public async fetch(input: L.TeamPinnedResourceCreateInput): LinearFetch<TeamPinnedResourcePayload> {
+    const response = await this._request<
+      L.CreateTeamPinnedResourceMutation,
+      L.CreateTeamPinnedResourceMutationVariables
+    >(L.CreateTeamPinnedResourceDocument.toString(), {
+      input,
+    });
+    const data = response.teamPinnedResourceCreate;
+
+    return new TeamPinnedResourcePayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable DeleteTeamPinnedResource Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class DeleteTeamPinnedResourceMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the DeleteTeamPinnedResource mutation and return a DeletePayload
+   *
+   * @param id - required id to pass to deleteTeamPinnedResource
+   * @returns parsed response from DeleteTeamPinnedResourceMutation
+   */
+  public async fetch(id: string): LinearFetch<DeletePayload> {
+    const response = await this._request<
+      L.DeleteTeamPinnedResourceMutation,
+      L.DeleteTeamPinnedResourceMutationVariables
+    >(L.DeleteTeamPinnedResourceDocument.toString(), {
+      id,
+    });
+    const data = response.teamPinnedResourceDelete;
+
+    return new DeletePayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable UpdateTeamPinnedResource Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class UpdateTeamPinnedResourceMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the UpdateTeamPinnedResource mutation and return a TeamPinnedResourcePayload
+   *
+   * @param id - required id to pass to updateTeamPinnedResource
+   * @param input - required input to pass to updateTeamPinnedResource
+   * @returns parsed response from UpdateTeamPinnedResourceMutation
+   */
+  public async fetch(id: string, input: L.TeamPinnedResourceUpdateInput): LinearFetch<TeamPinnedResourcePayload> {
+    const response = await this._request<
+      L.UpdateTeamPinnedResourceMutation,
+      L.UpdateTeamPinnedResourceMutationVariables
+    >(L.UpdateTeamPinnedResourceDocument.toString(), {
+      id,
+      input,
+    });
+    const data = response.teamPinnedResourceUpdate;
+
+    return new TeamPinnedResourcePayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable CreateTeamResourceSection Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class CreateTeamResourceSectionMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the CreateTeamResourceSection mutation and return a TeamResourceSectionPayload
+   *
+   * @param input - required input to pass to createTeamResourceSection
+   * @returns parsed response from CreateTeamResourceSectionMutation
+   */
+  public async fetch(input: L.TeamResourceSectionCreateInput): LinearFetch<TeamResourceSectionPayload> {
+    const response = await this._request<
+      L.CreateTeamResourceSectionMutation,
+      L.CreateTeamResourceSectionMutationVariables
+    >(L.CreateTeamResourceSectionDocument.toString(), {
+      input,
+    });
+    const data = response.teamResourceSectionCreate;
+
+    return new TeamResourceSectionPayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable DeleteTeamResourceSection Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class DeleteTeamResourceSectionMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the DeleteTeamResourceSection mutation and return a DeletePayload
+   *
+   * @param id - required id to pass to deleteTeamResourceSection
+   * @returns parsed response from DeleteTeamResourceSectionMutation
+   */
+  public async fetch(id: string): LinearFetch<DeletePayload> {
+    const response = await this._request<
+      L.DeleteTeamResourceSectionMutation,
+      L.DeleteTeamResourceSectionMutationVariables
+    >(L.DeleteTeamResourceSectionDocument.toString(), {
+      id,
+    });
+    const data = response.teamResourceSectionDelete;
+
+    return new DeletePayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable UpdateTeamResourceSection Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class UpdateTeamResourceSectionMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the UpdateTeamResourceSection mutation and return a TeamResourceSectionPayload
+   *
+   * @param id - required id to pass to updateTeamResourceSection
+   * @param input - required input to pass to updateTeamResourceSection
+   * @returns parsed response from UpdateTeamResourceSectionMutation
+   */
+  public async fetch(id: string, input: L.TeamResourceSectionUpdateInput): LinearFetch<TeamResourceSectionPayload> {
+    const response = await this._request<
+      L.UpdateTeamResourceSectionMutation,
+      L.UpdateTeamResourceSectionMutationVariables
+    >(L.UpdateTeamResourceSectionDocument.toString(), {
+      id,
+      input,
+    });
+    const data = response.teamResourceSectionUpdate;
+
+    return new TeamResourceSectionPayload(this._request, data);
+  }
+}
+
+/**
  * A fetchable UnarchiveTeam Mutation
  *
  * @param request - function to call the graphql client
@@ -39181,6 +40016,190 @@ export class UpdateWorkflowStateMutation extends Request {
     const data = response.workflowStateUpdate;
 
     return new WorkflowStatePayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable CreateWorkspacePinnedResource Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class CreateWorkspacePinnedResourceMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the CreateWorkspacePinnedResource mutation and return a WorkspacePinnedResourcePayload
+   *
+   * @param input - required input to pass to createWorkspacePinnedResource
+   * @returns parsed response from CreateWorkspacePinnedResourceMutation
+   */
+  public async fetch(input: L.WorkspacePinnedResourceCreateInput): LinearFetch<WorkspacePinnedResourcePayload> {
+    const response = await this._request<
+      L.CreateWorkspacePinnedResourceMutation,
+      L.CreateWorkspacePinnedResourceMutationVariables
+    >(L.CreateWorkspacePinnedResourceDocument.toString(), {
+      input,
+    });
+    const data = response.workspacePinnedResourceCreate;
+
+    return new WorkspacePinnedResourcePayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable DeleteWorkspacePinnedResource Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class DeleteWorkspacePinnedResourceMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the DeleteWorkspacePinnedResource mutation and return a DeletePayload
+   *
+   * @param id - required id to pass to deleteWorkspacePinnedResource
+   * @returns parsed response from DeleteWorkspacePinnedResourceMutation
+   */
+  public async fetch(id: string): LinearFetch<DeletePayload> {
+    const response = await this._request<
+      L.DeleteWorkspacePinnedResourceMutation,
+      L.DeleteWorkspacePinnedResourceMutationVariables
+    >(L.DeleteWorkspacePinnedResourceDocument.toString(), {
+      id,
+    });
+    const data = response.workspacePinnedResourceDelete;
+
+    return new DeletePayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable UpdateWorkspacePinnedResource Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class UpdateWorkspacePinnedResourceMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the UpdateWorkspacePinnedResource mutation and return a WorkspacePinnedResourcePayload
+   *
+   * @param id - required id to pass to updateWorkspacePinnedResource
+   * @param input - required input to pass to updateWorkspacePinnedResource
+   * @returns parsed response from UpdateWorkspacePinnedResourceMutation
+   */
+  public async fetch(
+    id: string,
+    input: L.WorkspacePinnedResourceUpdateInput
+  ): LinearFetch<WorkspacePinnedResourcePayload> {
+    const response = await this._request<
+      L.UpdateWorkspacePinnedResourceMutation,
+      L.UpdateWorkspacePinnedResourceMutationVariables
+    >(L.UpdateWorkspacePinnedResourceDocument.toString(), {
+      id,
+      input,
+    });
+    const data = response.workspacePinnedResourceUpdate;
+
+    return new WorkspacePinnedResourcePayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable CreateWorkspaceResourceSection Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class CreateWorkspaceResourceSectionMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the CreateWorkspaceResourceSection mutation and return a WorkspaceResourceSectionPayload
+   *
+   * @param input - required input to pass to createWorkspaceResourceSection
+   * @returns parsed response from CreateWorkspaceResourceSectionMutation
+   */
+  public async fetch(input: L.WorkspaceResourceSectionCreateInput): LinearFetch<WorkspaceResourceSectionPayload> {
+    const response = await this._request<
+      L.CreateWorkspaceResourceSectionMutation,
+      L.CreateWorkspaceResourceSectionMutationVariables
+    >(L.CreateWorkspaceResourceSectionDocument.toString(), {
+      input,
+    });
+    const data = response.workspaceResourceSectionCreate;
+
+    return new WorkspaceResourceSectionPayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable DeleteWorkspaceResourceSection Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class DeleteWorkspaceResourceSectionMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the DeleteWorkspaceResourceSection mutation and return a DeletePayload
+   *
+   * @param id - required id to pass to deleteWorkspaceResourceSection
+   * @returns parsed response from DeleteWorkspaceResourceSectionMutation
+   */
+  public async fetch(id: string): LinearFetch<DeletePayload> {
+    const response = await this._request<
+      L.DeleteWorkspaceResourceSectionMutation,
+      L.DeleteWorkspaceResourceSectionMutationVariables
+    >(L.DeleteWorkspaceResourceSectionDocument.toString(), {
+      id,
+    });
+    const data = response.workspaceResourceSectionDelete;
+
+    return new DeletePayload(this._request, data);
+  }
+}
+
+/**
+ * A fetchable UpdateWorkspaceResourceSection Mutation
+ *
+ * @param request - function to call the graphql client
+ */
+export class UpdateWorkspaceResourceSectionMutation extends Request {
+  public constructor(request: LinearRequest) {
+    super(request);
+  }
+
+  /**
+   * Call the UpdateWorkspaceResourceSection mutation and return a WorkspaceResourceSectionPayload
+   *
+   * @param id - required id to pass to updateWorkspaceResourceSection
+   * @param input - required input to pass to updateWorkspaceResourceSection
+   * @returns parsed response from UpdateWorkspaceResourceSectionMutation
+   */
+  public async fetch(
+    id: string,
+    input: L.WorkspaceResourceSectionUpdateInput
+  ): LinearFetch<WorkspaceResourceSectionPayload> {
+    const response = await this._request<
+      L.UpdateWorkspaceResourceSectionMutation,
+      L.UpdateWorkspaceResourceSectionMutationVariables
+    >(L.UpdateWorkspaceResourceSectionDocument.toString(), {
+      id,
+      input,
+    });
+    const data = response.workspaceResourceSectionUpdate;
+
+    return new WorkspaceResourceSectionPayload(this._request, data);
   }
 }
 
@@ -49075,6 +50094,24 @@ export class LinearSdk extends Request {
     return new TeamMembershipsQuery(this._request).fetch(variables);
   }
   /**
+   * Returns the resources pinned on a team home.
+   *
+   * @param teamId - required teamId to pass to teamPinnedResources
+   * @returns TeamPinnedResource[]
+   */
+  public teamPinnedResources(teamId: string): LinearFetch<TeamPinnedResource[]> {
+    return new TeamPinnedResourcesQuery(this._request).fetch(teamId);
+  }
+  /**
+   * Returns the sections shown on a team home.
+   *
+   * @param teamId - required teamId to pass to teamResourceSections
+   * @returns TeamResourceSection[]
+   */
+  public teamResourceSections(teamId: string): LinearFetch<TeamResourceSection[]> {
+    return new TeamResourceSectionsQuery(this._request).fetch(teamId);
+  }
+  /**
    * All teams whose issues the user can access. This includes public teams and private teams the user is a member of. This may differ from `administrableTeams`, which returns teams whose settings the user can change but whose issues they don't necessarily have access to.
    *
    * @param variables - variables to pass into the TeamsQuery
@@ -49272,6 +50309,22 @@ export class LinearSdk extends Request {
    */
   public workflowStates(variables?: L.WorkflowStatesQueryVariables): LinearFetch<WorkflowStateConnection> {
     return new WorkflowStatesQuery(this._request).fetch(variables);
+  }
+  /**
+   * Returns the resources pinned on the workspace home.
+   *
+   * @returns WorkspacePinnedResource[]
+   */
+  public get workspacePinnedResources(): LinearFetch<WorkspacePinnedResource[]> {
+    return new WorkspacePinnedResourcesQuery(this._request).fetch();
+  }
+  /**
+   * Returns the sections shown on the workspace home.
+   *
+   * @returns WorkspaceResourceSection[]
+   */
+  public get workspaceResourceSections(): LinearFetch<WorkspaceResourceSection[]> {
+    return new WorkspaceResourceSectionsQuery(this._request).fetch();
   }
   /**
    * Publishes an activity to your agent’s session and updates its lifecycle. Thoughts and actions report ongoing work; a response completes the turn unless it has the continue signal, an elicitation waits for user input, and an error records a failed turn. The session must be unarchived and owned by the authenticated app user. Use the agent app’s OAuth or workload identity token; personal API keys cannot publish agent activities.
@@ -52446,6 +53499,68 @@ export class LinearSdk extends Request {
     return new UpdateTeamMembershipMutation(this._request).fetch(id, input);
   }
   /**
+   * Pins an existing document or external link to a team home.
+   *
+   * @param input - required input to pass to createTeamPinnedResource
+   * @returns TeamPinnedResourcePayload
+   */
+  public createTeamPinnedResource(input: L.TeamPinnedResourceCreateInput): LinearFetch<TeamPinnedResourcePayload> {
+    return new CreateTeamPinnedResourceMutation(this._request).fetch(input);
+  }
+  /**
+   * Removes a pinned resource from a team home.
+   *
+   * @param id - required id to pass to deleteTeamPinnedResource
+   * @returns DeletePayload
+   */
+  public deleteTeamPinnedResource(id: string): LinearFetch<DeletePayload> {
+    return new DeleteTeamPinnedResourceMutation(this._request).fetch(id);
+  }
+  /**
+   * Updates a pinned resource (section and/or order).
+   *
+   * @param id - required id to pass to updateTeamPinnedResource
+   * @param input - required input to pass to updateTeamPinnedResource
+   * @returns TeamPinnedResourcePayload
+   */
+  public updateTeamPinnedResource(
+    id: string,
+    input: L.TeamPinnedResourceUpdateInput
+  ): LinearFetch<TeamPinnedResourcePayload> {
+    return new UpdateTeamPinnedResourceMutation(this._request).fetch(id, input);
+  }
+  /**
+   * Creates a titled section on a team home for grouping pinned resources.
+   *
+   * @param input - required input to pass to createTeamResourceSection
+   * @returns TeamResourceSectionPayload
+   */
+  public createTeamResourceSection(input: L.TeamResourceSectionCreateInput): LinearFetch<TeamResourceSectionPayload> {
+    return new CreateTeamResourceSectionMutation(this._request).fetch(input);
+  }
+  /**
+   * Deletes a team resource section. Its pins that are not cards are removed from the team home, and its cards stay.
+   *
+   * @param id - required id to pass to deleteTeamResourceSection
+   * @returns DeletePayload
+   */
+  public deleteTeamResourceSection(id: string): LinearFetch<DeletePayload> {
+    return new DeleteTeamResourceSectionMutation(this._request).fetch(id);
+  }
+  /**
+   * Updates a team resource section.
+   *
+   * @param id - required id to pass to updateTeamResourceSection
+   * @param input - required input to pass to updateTeamResourceSection
+   * @returns TeamResourceSectionPayload
+   */
+  public updateTeamResourceSection(
+    id: string,
+    input: L.TeamResourceSectionUpdateInput
+  ): LinearFetch<TeamResourceSectionPayload> {
+    return new UpdateTeamResourceSectionMutation(this._request).fetch(id, input);
+  }
+  /**
    * Restores an archived team and cancels its scheduled deletion while the grace period still permits cancellation. Requires workspace team-management permission, access to the team, and capacity for another active team on the workspace’s plan.
    *
    * @param id - required id to pass to unarchiveTeam
@@ -52813,6 +53928,72 @@ export class LinearSdk extends Request {
   public updateWorkflowState(id: string, input: L.WorkflowStateUpdateInput): LinearFetch<WorkflowStatePayload> {
     return new UpdateWorkflowStateMutation(this._request).fetch(id, input);
   }
+  /**
+   * Pins a workspace document or link to the workspace home.
+   *
+   * @param input - required input to pass to createWorkspacePinnedResource
+   * @returns WorkspacePinnedResourcePayload
+   */
+  public createWorkspacePinnedResource(
+    input: L.WorkspacePinnedResourceCreateInput
+  ): LinearFetch<WorkspacePinnedResourcePayload> {
+    return new CreateWorkspacePinnedResourceMutation(this._request).fetch(input);
+  }
+  /**
+   * Removes a pin from the workspace home.
+   *
+   * @param id - required id to pass to deleteWorkspacePinnedResource
+   * @returns DeletePayload
+   */
+  public deleteWorkspacePinnedResource(id: string): LinearFetch<DeletePayload> {
+    return new DeleteWorkspacePinnedResourceMutation(this._request).fetch(id);
+  }
+  /**
+   * Moves or reorders a workspace home pin.
+   *
+   * @param id - required id to pass to updateWorkspacePinnedResource
+   * @param input - required input to pass to updateWorkspacePinnedResource
+   * @returns WorkspacePinnedResourcePayload
+   */
+  public updateWorkspacePinnedResource(
+    id: string,
+    input: L.WorkspacePinnedResourceUpdateInput
+  ): LinearFetch<WorkspacePinnedResourcePayload> {
+    return new UpdateWorkspacePinnedResourceMutation(this._request).fetch(id, input);
+  }
+  /**
+   * Creates a titled section on the workspace home for grouping pinned resources.
+   *
+   * @param input - required input to pass to createWorkspaceResourceSection
+   * @returns WorkspaceResourceSectionPayload
+   */
+  public createWorkspaceResourceSection(
+    input: L.WorkspaceResourceSectionCreateInput
+  ): LinearFetch<WorkspaceResourceSectionPayload> {
+    return new CreateWorkspaceResourceSectionMutation(this._request).fetch(input);
+  }
+  /**
+   * Deletes a workspace home section. Its pins that are not cards are removed from the workspace home, and its cards stay.
+   *
+   * @param id - required id to pass to deleteWorkspaceResourceSection
+   * @returns DeletePayload
+   */
+  public deleteWorkspaceResourceSection(id: string): LinearFetch<DeletePayload> {
+    return new DeleteWorkspaceResourceSectionMutation(this._request).fetch(id);
+  }
+  /**
+   * Updates a workspace home section.
+   *
+   * @param id - required id to pass to updateWorkspaceResourceSection
+   * @param input - required input to pass to updateWorkspaceResourceSection
+   * @returns WorkspaceResourceSectionPayload
+   */
+  public updateWorkspaceResourceSection(
+    id: string,
+    input: L.WorkspaceResourceSectionUpdateInput
+  ): LinearFetch<WorkspaceResourceSectionPayload> {
+    return new UpdateWorkspaceResourceSectionMutation(this._request).fetch(id, input);
+  }
 }
 export {
   AgentActivitySignal,
@@ -52887,6 +54068,9 @@ export {
   TeamVisibility,
   TriageResponsibilityAction,
   UsageAlertType,
+  UsageFeature,
+  UsageSpendDimension,
+  UsageSpendInterval,
   UserContextViewType,
   UserFlagType,
   UserFlagUpdateOperation,

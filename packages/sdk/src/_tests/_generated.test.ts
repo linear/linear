@@ -1692,6 +1692,16 @@ describe("generated", () => {
       }
     });
 
+    /** Test the document.cycle query for L.Cycle */
+    it("document.cycle", async () => {
+      if (_document) {
+        const document_cycle: L.Cycle | undefined | null = await _document.cycle;
+        expect(document_cycle instanceof L.Cycle);
+      } else {
+        console.warn("codegen-doc:print: No Document found - cannot test document.cycle query");
+      }
+    });
+
     /** Test the document.initiative query for L.Initiative */
     it("document.initiative", async () => {
       if (_document) {
@@ -6215,6 +6225,26 @@ describe("generated", () => {
     });
   });
 
+  /** Test TeamPinnedResources query */
+  describe("TeamPinnedResources", () => {
+    /** Test the root model query for TeamPinnedResources */
+    it("teamPinnedResources", async () => {
+      const teamPinnedResources: L.TeamPinnedResource[] | undefined | null =
+        await client.teamPinnedResources("mock-teamId");
+      teamPinnedResources?.map(node => expect(node instanceof L.TeamPinnedResource));
+    });
+  });
+
+  /** Test TeamResourceSections query */
+  describe("TeamResourceSections", () => {
+    /** Test the root model query for TeamResourceSections */
+    it("teamResourceSections", async () => {
+      const teamResourceSections: L.TeamResourceSection[] | undefined | null =
+        await client.teamResourceSections("mock-teamId");
+      teamResourceSections?.map(node => expect(node instanceof L.TeamResourceSection));
+    });
+  });
+
   /** Test all Team queries */
   describe("Teams", () => {
     let _team: L.Team | undefined | null;
@@ -7339,6 +7369,26 @@ describe("generated", () => {
       } else {
         console.warn("codegen-doc:print: No WorkflowState found - cannot test workflowState.team query");
       }
+    });
+  });
+
+  /** Test WorkspacePinnedResources query */
+  describe("WorkspacePinnedResources", () => {
+    /** Test the root model query for WorkspacePinnedResources */
+    it("workspacePinnedResources", async () => {
+      const workspacePinnedResources: L.WorkspacePinnedResource[] | undefined | null =
+        await client.workspacePinnedResources;
+      workspacePinnedResources?.map(node => expect(node instanceof L.WorkspacePinnedResource));
+    });
+  });
+
+  /** Test WorkspaceResourceSections query */
+  describe("WorkspaceResourceSections", () => {
+    /** Test the root model query for WorkspaceResourceSections */
+    it("workspaceResourceSections", async () => {
+      const workspaceResourceSections: L.WorkspaceResourceSection[] | undefined | null =
+        await client.workspaceResourceSections;
+      workspaceResourceSections?.map(node => expect(node instanceof L.WorkspaceResourceSection));
     });
   });
 });

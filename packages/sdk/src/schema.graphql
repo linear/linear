@@ -4374,7 +4374,7 @@ type CustomerNeed implements Node {
   """
   updatedAt: DateTime!
   """
-  The URL of the source attachment linked to this need, if any. Returns the URL from either the issue attachment or project attachment. Null if the need has no attached source.
+  The URL of the source attachment linked to this need, if any. Prefers the request-owned source, otherwise returns the issue or project attachment URL. Null if the need has no attached source.
   """
   url: String
 }
@@ -6644,6 +6644,10 @@ type Document implements Node {
   """
   creator: User
   """
+  The cycle that the document is associated with. Null if the document belongs to a different parent entity type.
+  """
+  cycle: Cycle
+  """
   The UUID of the document’s separate content record. Use this ID for document-content history or comments attached to the content, rather than the document’s own UUID. Null if no content record exists.
   """
   documentContentId: String
@@ -6667,6 +6671,10 @@ type Document implements Node {
   The initiative that the document is associated with. Null if the document belongs to a different parent entity type.
   """
   initiative: Initiative
+  """
+  Whether the document is at the workspace level, outside any team, project, or other parent entity. A page under a workspace document is at the workspace level too.
+  """
+  isWorkspaceLevel: Boolean!
   """
   The issue that the document is associated with. Null if the document belongs to a different parent entity type.
   """
@@ -6748,6 +6756,10 @@ type Document implements Node {
   The team that the document is associated with. Null if the document belongs to a different parent entity type.
   """
   team: Team
+  """
+  References to team homes where the document is pinned.
+  """
+  teamPinnedResources: [TeamPinnedResource!]!
   """
   The title of the document. An empty string indicates an untitled document.
   """
@@ -7061,6 +7073,10 @@ input DocumentCreateInput {
   """
   createdAt: DateTime
   """
+  UUID of the containing cycle. Cannot be combined with another parent resource.
+  """
+  cycleId: String
+  """
   Emoji or decorative icon identifier for the document.
   """
   icon: String
@@ -7068,6 +7084,10 @@ input DocumentCreateInput {
   The identifier in UUID v4 format. If none is provided, the backend will generate one.
   """
   id: String
+  """
+  UUID or identifier of the containing initiative, such as I-12. Cannot be combined with another parent resource.
+  """
+  initiativeId: String
   """
   UUID or identifier of the containing issue, such as ENG-123. Cannot be combined with another parent resource.
   """
@@ -7084,6 +7104,10 @@ input DocumentCreateInput {
   UUID of the document to create this document under, as a page (sub-document). A page is always in the same container as its parent document: omit the container fields to use the parent's, or pass the same ones.
   """
   parentDocumentId: String
+  """
+  UUID of the acting user's workspace, to create the document at the workspace level, outside any team or project. Every workspace member can see a workspace document; guests cannot. Cannot be combined with another parent resource.
+  """
+  parentOrganizationId: String
   """
   Creates the document in this user's private documents. Must be the acting user, or for a sub-document the owner of its private parent document.
   """
@@ -7188,6 +7212,10 @@ input DocumentFilter {
   Conditions on the initiative that contains the document.
   """
   initiative: InitiativeFilter
+  """
+  Conditions on whether the document is at the workspace level. Use `eq: true` for workspace documents and `eq: false` to leave them out.
+  """
+  isWorkspaceLevel: BooleanComparator
   """
   Conditions on the issue that contains the document. This selects attached documents, not the issue’s own description.
   """
@@ -7432,6 +7460,10 @@ type DocumentSearchResult implements Node {
   """
   creator: User
   """
+  The cycle that the document is associated with. Null if the document belongs to a different parent entity type.
+  """
+  cycle: Cycle
+  """
   The UUID of the document’s separate content record. Use this ID for document-content history or comments attached to the content, rather than the document’s own UUID. Null if no content record exists.
   """
   documentContentId: String
@@ -7455,6 +7487,10 @@ type DocumentSearchResult implements Node {
   The initiative that the document is associated with. Null if the document belongs to a different parent entity type.
   """
   initiative: Initiative
+  """
+  Whether the document is at the workspace level, outside any team, project, or other parent entity. A page under a workspace document is at the workspace level too.
+  """
+  isWorkspaceLevel: Boolean!
   """
   The issue that the document is associated with. Null if the document belongs to a different parent entity type.
   """
@@ -7540,6 +7576,10 @@ type DocumentSearchResult implements Node {
   The team that the document is associated with. Null if the document belongs to a different parent entity type.
   """
   team: Team
+  """
+  References to team homes where the document is pinned.
+  """
+  teamPinnedResources: [TeamPinnedResource!]!
   """
   The title of the document. An empty string indicates an untitled document.
   """
@@ -7651,6 +7691,10 @@ input DocumentUpdateInput {
   """
   content: String
   """
+  UUID of the destination cycle. Moves the document out of its previous container. Omitted or null values do not move it.
+  """
+  cycleId: String
+  """
   The time to record for hiding the document from its default resource view. Pass null to show it again, or omit the field to keep its current visibility. This does not trash the document.
   """
   hiddenAt: DateTime
@@ -7658,6 +7702,10 @@ input DocumentUpdateInput {
   Emoji or decorative icon identifier. Null clears the icon.
   """
   icon: String
+  """
+  UUID or identifier of the destination initiative, such as I-12. Moves the document out of its previous container. Omitted or null values do not move it.
+  """
+  initiativeId: String
   """
   UUID or identifier of the destination issue, such as ENG-123. Moves the document out of its previous container. Omitted or null values do not move it.
   """
@@ -7674,6 +7722,10 @@ input DocumentUpdateInput {
   UUID of the document to move this document under, as a page (sub-document). The document and its pages move to the container of the parent document. Set to null to make the document a top-level document in its container.
   """
   parentDocumentId: String
+  """
+  UUID of the acting user's workspace. Moves the document and its sub-documents to the workspace level, outside any team or project.
+  """
+  parentOrganizationId: String
   """
   Moves the document and its sub-documents into this user's personal space. Must be the acting user.
   """
@@ -14933,6 +14985,14 @@ input IssueCreateInput {
   """
   releaseIds: [String!]
   """
+  The time at which the issue will breach its SLA. Requires SLA access on the workspace, an open issue status, and a time after slaStartedAt (or the current time if slaStartedAt is omitted). Setting an SLA clears dueDate.
+  """
+  slaBreachesAt: DateTime
+  """
+  The time at which the issue’s SLA started. Requires slaBreachesAt to be set on the same request, cannot be in the future, and must be before slaBreachesAt. Defaults to the current time when slaBreachesAt is provided without slaStartedAt.
+  """
+  slaStartedAt: DateTime
+  """
   The SLA day count type for the issue. Whether SLA should be business days only or calendar days (default).
   """
   slaType: SLADayCountType
@@ -18173,6 +18233,14 @@ input IssueUpdateInput {
   """
   removedReleaseIds: [String!]
   """
+  The time at which the issue will breach its SLA. Pass null to remove the SLA (also clears slaStartedAt and risk thresholds, even on closed issues). Setting a non-null time requires SLA access on the workspace, an open issue status, and a time after the SLA start time. Setting an SLA clears dueDate.
+  """
+  slaBreachesAt: DateTime
+  """
+  The time at which the issue’s SLA started. Requires the issue to have an SLA (either already set or provided via slaBreachesAt in the same update), cannot be in the future, and must be before the SLA breach time. Omit when changing slaBreachesAt to reset the start time to the current time, or pass null together with slaBreachesAt: null to clear the SLA.
+  """
+  slaStartedAt: DateTime
+  """
   How to count time for the issue’s SLA: all for calendar days, or onlyBusinessDays for the team’s working days. Omit it to keep the current setting. Changing it recalculates the risk thresholds for an existing SLA.
   """
   slaType: SLADayCountType
@@ -19408,6 +19476,10 @@ type Mutation {
     """
     linkKind: GitLinkKind
     """
+    Whether to skip the linkback comment that Linear posts on the pull request or merge request for this link. Applies only to GitHub pull request and GitLab merge request links. Defaults to false.
+    """
+    skipLinkback: Boolean
+    """
     The title to use for the attachment.
     """
     title: String
@@ -19444,6 +19516,10 @@ type Mutation {
     The path name to the project including any (sub)groups. E.g. linear/main/client.
     """
     projectPathWithNamespace: String!
+    """
+    Whether to skip the linkback comment that Linear posts on the pull request or merge request for this link. Applies only to GitHub pull request and GitLab merge request links. Defaults to false.
+    """
+    skipLinkback: Boolean
     """
     The title to use for the attachment.
     """
@@ -19601,6 +19677,10 @@ type Mutation {
     The issue for which to link the url. Can be a UUID or issue identifier (e.g., 'LIN-123').
     """
     issueId: String!
+    """
+    Whether to skip the linkback comment that Linear posts on the pull request or merge request for this link. Applies only to GitHub pull request and GitLab merge request links. Defaults to false.
+    """
+    skipLinkback: Boolean
     """
     The title to use for the attachment.
     """
@@ -22923,6 +23003,52 @@ type Mutation {
     input: TeamMembershipUpdateInput!
   ): TeamMembershipPayload!
   """
+  Pins an existing document or external link to a team home.
+  """
+  teamPinnedResourceCreate(input: TeamPinnedResourceCreateInput!): TeamPinnedResourcePayload!
+  """
+  Removes a pinned resource from a team home.
+  """
+  teamPinnedResourceDelete(
+    """
+    The team pinned resource id.
+    """
+    id: String!
+  ): DeletePayload!
+  """
+  Updates a pinned resource (section and/or order).
+  """
+  teamPinnedResourceUpdate(
+    """
+    The team pinned resource id.
+    """
+    id: String!
+    input: TeamPinnedResourceUpdateInput!
+  ): TeamPinnedResourcePayload!
+  """
+  Creates a titled section on a team home for grouping pinned resources.
+  """
+  teamResourceSectionCreate(input: TeamResourceSectionCreateInput!): TeamResourceSectionPayload!
+  """
+  Deletes a team resource section. Its pins that are not cards are removed from the team home, and its cards stay.
+  """
+  teamResourceSectionDelete(
+    """
+    The section id.
+    """
+    id: String!
+  ): DeletePayload!
+  """
+  Updates a team resource section.
+  """
+  teamResourceSectionUpdate(
+    """
+    The section id.
+    """
+    id: String!
+    input: TeamResourceSectionUpdateInput!
+  ): TeamResourceSectionPayload!
+  """
   Restores an archived team and cancels its scheduled deletion while the grace period still permits cancellation. Requires workspace team-management permission, access to the team, and capacity for another active team on the workspace’s plan.
   """
   teamUnarchive(
@@ -23318,6 +23444,52 @@ type Mutation {
     """
     input: WorkflowStateUpdateInput!
   ): WorkflowStatePayload!
+  """
+  Pins a workspace document or link to the workspace home.
+  """
+  workspacePinnedResourceCreate(input: WorkspacePinnedResourceCreateInput!): WorkspacePinnedResourcePayload!
+  """
+  Removes a pin from the workspace home.
+  """
+  workspacePinnedResourceDelete(
+    """
+    The workspace pinned resource id.
+    """
+    id: String!
+  ): DeletePayload!
+  """
+  Moves or reorders a workspace home pin.
+  """
+  workspacePinnedResourceUpdate(
+    """
+    The workspace pinned resource id.
+    """
+    id: String!
+    input: WorkspacePinnedResourceUpdateInput!
+  ): WorkspacePinnedResourcePayload!
+  """
+  Creates a titled section on the workspace home for grouping pinned resources.
+  """
+  workspaceResourceSectionCreate(input: WorkspaceResourceSectionCreateInput!): WorkspaceResourceSectionPayload!
+  """
+  Deletes a workspace home section. Its pins that are not cards are removed from the workspace home, and its cards stay.
+  """
+  workspaceResourceSectionDelete(
+    """
+    The section id.
+    """
+    id: String!
+  ): DeletePayload!
+  """
+  Updates a workspace home section.
+  """
+  workspaceResourceSectionUpdate(
+    """
+    The section id.
+    """
+    id: String!
+    input: WorkspaceResourceSectionUpdateInput!
+  ): WorkspaceResourceSectionPayload!
 }
 
 """
@@ -24551,6 +24723,10 @@ input NullableDocumentFilter {
   Conditions on the initiative that contains the document.
   """
   initiative: InitiativeFilter
+  """
+  Conditions on whether the document is at the workspace level. Use `eq: true` for workspace documents and `eq: false` to leave them out.
+  """
+  isWorkspaceLevel: BooleanComparator
   """
   Conditions on the issue that contains the document. This selects attached documents, not the issue’s own description.
   """
@@ -32953,6 +33129,10 @@ input PushSubscriptionCreateInput {
   """
   data: String!
   """
+  Optional base64url-encoded 256-bit AES-GCM key for encrypting web push notification payloads before RFC 8291 transport.
+  """
+  encryptionKey: String
+  """
   The identifier in UUID v4 format. If none is provided, the backend will generate one.
   """
   id: String
@@ -35359,7 +35539,7 @@ type Query {
     """
     last: Int
     """
-    Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+    Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
     """
     orderBy: PaginationOrderBy
     """
@@ -35404,7 +35584,7 @@ type Query {
     """
     last: Int
     """
-    Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+    Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
     """
     orderBy: PaginationOrderBy
     """
@@ -35445,7 +35625,7 @@ type Query {
     """
     last: Int
     """
-    Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+    Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
     """
     orderBy: PaginationOrderBy
     """
@@ -35555,6 +35735,24 @@ type Query {
     """
     orderBy: PaginationOrderBy
   ): TeamMembershipConnection!
+  """
+  Returns the resources pinned on a team home.
+  """
+  teamPinnedResources(
+    """
+    The team whose pinned team home resources to retrieve.
+    """
+    teamId: String!
+  ): [TeamPinnedResource!]!
+  """
+  Returns the sections shown on a team home.
+  """
+  teamResourceSections(
+    """
+    The team whose team home sections to retrieve.
+    """
+    teamId: String!
+  ): [TeamResourceSection!]!
   """
   All teams whose issues the user can access. This includes public teams and private teams the user is a member of. This may differ from `administrableTeams`, which returns teams whose settings the user can change but whose issues they don't necessarily have access to.
   """
@@ -35746,6 +35944,88 @@ type Query {
     orderBy: PaginationOrderBy
   ): UsageAlertConnection!
   """
+  [ALPHA] The workspace's AI credit balance and the credit grants it is made of. Requires the workspace billing permission. API keys and OAuth tokens also need the `admin` scope.
+  """
+  usageCreditBalance: UsageCreditBalance!
+  """
+  [ALPHA] Usage sessions with billed AI spend in a period, ordered by start time ascending, then ID ascending. Includes spend regardless of whether it is covered by credit. Pending charges and spend without a session are excluded. Spend is included by the start time of its billing bucket; buckets are not split at the requested period boundaries. Requires the workspace billing permission. API keys and OAuth tokens also need the `admin` scope.
+  """
+  usageSessions(
+    """
+    Cursor to continue after. Use the previous page's endCursor and keep the report options unchanged. Cannot be combined with last or before.
+    """
+    after: String
+    """
+    Cursor to continue before. Pair with last and the previous page's startCursor, keeping the report options unchanged. Cannot be combined with first or after.
+    """
+    before: String
+    """
+    End of the period, exclusive. At most 100 days after startsAt.
+    """
+    endsAt: DateTime!
+    """
+    Filter returned usage sessions.
+    """
+    filter: UsageSpendFilter
+    """
+    Number of results to return after the cursor, or from the start. Between 1 and 250. Defaults to 50 when neither first nor last is supplied. Cannot be combined with last or before.
+    """
+    first: Int
+    """
+    Number of results to return before the cursor, or from the end. Between 1 and 250. Results keep the same order as forward pages. Cannot be combined with first or after.
+    """
+    last: Int
+    """
+    Start of the period, inclusive.
+    """
+    startsAt: DateTime!
+  ): UsageSessionSpendConnection!
+  """
+  [ALPHA] Billed AI spend in a period, with one row for each time bucket and group that has spend. Includes spend regardless of whether it is covered by credit. Pending charges are excluded. Spend is included by the start time of its billing bucket; buckets are not split at the requested period boundaries. Rows are ordered by bucket start ascending, then group identity ascending. Requires the workspace billing permission. API keys and OAuth tokens also need the `admin` scope.
+  """
+  usageSpend(
+    """
+    Cursor to continue after. Use the previous page's endCursor and keep the report options unchanged. Cannot be combined with last or before.
+    """
+    after: String
+    """
+    Cursor to continue before. Pair with last and the previous page's startCursor, keeping the report options unchanged. Cannot be combined with first or after.
+    """
+    before: String
+    """
+    End of the period, exclusive. At most 100 days after startsAt.
+    """
+    endsAt: DateTime!
+    """
+    Limits the spend that is counted.
+    """
+    filter: UsageSpendFilter
+    """
+    Number of results to return after the cursor, or from the start. Between 1 and 250. Defaults to 50 when neither first nor last is supplied. Cannot be combined with last or before.
+    """
+    first: Int
+    """
+    Dimension to split spend by. At most one value. When omitted or empty, returns one row for each time bucket that has spend.
+    """
+    groupBy: [UsageSpendDimension!]
+    """
+    Size of each time bucket. Defaults to none, which returns one bucket for the whole period.
+    """
+    interval: UsageSpendInterval = none
+    """
+    Number of results to return before the cursor, or from the end. Between 1 and 250. Results keep the same order as forward pages. Cannot be combined with first or after.
+    """
+    last: Int
+    """
+    Start of the period, inclusive.
+    """
+    startsAt: DateTime!
+    """
+    IANA time zone for day, week and month boundaries. Defaults to UTC.
+    """
+    timeZone: String = "UTC"
+  ): UsageSpendConnection!
+  """
   Fetches a specific user by their ID.
   """
   user(
@@ -35910,6 +36190,14 @@ type Query {
     """
     orderBy: PaginationOrderBy
   ): WorkflowStateConnection!
+  """
+  Returns the resources pinned on the workspace home.
+  """
+  workspacePinnedResources: [WorkspacePinnedResource!]!
+  """
+  Returns the sections shown on the workspace home.
+  """
+  workspaceResourceSections: [WorkspaceResourceSection!]!
 }
 
 """
@@ -40473,6 +40761,10 @@ type Team implements Node {
   """
   parent: Team
   """
+  Documents and external links pinned to the team home, optionally grouped under sections.
+  """
+  pinnedResources: [TeamPinnedResource!]!
+  """
   Whether the team is private. Private teams are only visible to their members and require an explicit invitation to join.
   """
   private: Boolean! @deprecated(reason: "Use `Team.visibility` instead.")
@@ -40554,6 +40846,10 @@ type Team implements Node {
   Whether an issue needs to have a priority set before leaving triage.
   """
   requirePriorityToLeaveTriage: Boolean!
+  """
+  Sections shown on the team home that group pinned resources.
+  """
+  resourceSections: [TeamResourceSection!]!
   """
   The time the team was retired from active use. Retired teams retain their data but no longer accept new issues or members. Null when the team is active; retirement is separate from archiving a team for deletion.
   """
@@ -41304,6 +41600,10 @@ type TeamPinnedResource implements Node {
   """
   archivedAt: DateTime
   """
+  Sort order of this pin among the key documents of its home. Null orders the card by its sortOrder.
+  """
+  cardSortOrder: Float
+  """
   The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
   """
   createdAt: DateTime!
@@ -41328,6 +41628,10 @@ type TeamPinnedResource implements Node {
   """
   section: TeamResourceSection
   """
+  Whether the pin shows as a card under the home's key documents instead of a row. Only document pins can be cards.
+  """
+  showAsCard: Boolean!
+  """
   Sort order of this pin among pins with the same team and section (including pins without a section).
   """
   sortOrder: Float!
@@ -41343,6 +41647,84 @@ type TeamPinnedResource implements Node {
   The user who last updated the pin. Null if the user was deleted.
   """
   updatedBy: User
+}
+
+"""
+Input for creating a team pinned resource.
+"""
+input TeamPinnedResourceCreateInput {
+  """
+  Sort order among the key documents of the home.
+  """
+  cardSortOrder: Float
+  """
+  Pin this document. Exactly one of documentId or entityExternalLinkId must be set.
+  """
+  documentId: String
+  """
+  Pin this external link. Exactly one of documentId or entityExternalLinkId must be set.
+  """
+  entityExternalLinkId: String
+  """
+  Optional id in UUID v4 format; generated if omitted.
+  """
+  id: String
+  """
+  Optional section on that team home to place the pin under. Without one, a pin that is not a card goes in the team home's top section.
+  """
+  sectionId: String
+  """
+  Whether to show the pin as a card under the home's key documents instead of a row. Only document pins can be cards.
+  """
+  showAsCard: Boolean
+  """
+  Explicit sort order within the team/section scope.
+  """
+  sortOrder: Float
+  """
+  The team home to pin on.
+  """
+  teamId: String!
+}
+
+"""
+The result of a team pinned resource mutation.
+"""
+type TeamPinnedResourcePayload {
+  """
+  Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  """
+  lastSyncId: Float!
+  """
+  Whether the operation succeeded.
+  """
+  success: Boolean!
+  """
+  The pin that was created or updated.
+  """
+  teamPinnedResource: TeamPinnedResource
+}
+
+"""
+Input for updating a pinned resource row.
+"""
+input TeamPinnedResourceUpdateInput {
+  """
+  Sort order among the key documents of the home, or null to order the card by its sort order.
+  """
+  cardSortOrder: Float
+  """
+  Move the pin to this section, or null to leave the pin without a section. A pin that is not a card and has no section goes in the team home's top section.
+  """
+  sectionId: String
+  """
+  Show the pin as a card under the home's key documents (true) or as a row (false). Only document pins can be cards.
+  """
+  showAsCard: Boolean
+  """
+  Sort order among pins with the same team and section.
+  """
+  sortOrder: Float
 }
 
 """
@@ -41366,6 +41748,10 @@ type TeamResourceSection implements Node {
   """
   id: ID!
   """
+  Whether this is the default section of the team home. A team home has at most one default section, and the server owns it.
+  """
+  isDefault: Boolean!
+  """
   Sort order of this section among other sections on the same team home.
   """
   sortOrder: Float!
@@ -41385,6 +41771,60 @@ type TeamResourceSection implements Node {
   The user who last updated the section. Null if the user was deleted.
   """
   updatedBy: User
+}
+
+"""
+Input for creating a team resource section on a team home.
+"""
+input TeamResourceSectionCreateInput {
+  """
+  Optional id in UUID v4 format; generated if omitted.
+  """
+  id: String
+  """
+  Sort order among sections on the team home.
+  """
+  sortOrder: Float
+  """
+  The team whose home page will show this section.
+  """
+  teamId: String!
+  """
+  The section title.
+  """
+  title: String!
+}
+
+"""
+The result of a team resource section mutation.
+"""
+type TeamResourceSectionPayload {
+  """
+  Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  """
+  lastSyncId: Float!
+  """
+  Whether the operation succeeded.
+  """
+  success: Boolean!
+  """
+  The section that was created or updated.
+  """
+  teamResourceSection: TeamResourceSection
+}
+
+"""
+Input for updating a team resource section.
+"""
+input TeamResourceSectionUpdateInput {
+  """
+  Sort order among sections on the team home.
+  """
+  sortOrder: Float
+  """
+  The section title.
+  """
+  title: String
 }
 
 """
@@ -42740,6 +43180,447 @@ input UsageAlertTypeComparator {
 }
 
 """
+The workspace's AI credit balance.
+"""
+type UsageCreditBalance {
+  """
+  Credit that any AI feature can use, minus usage billed when no credit was left, in USD. Negative when the workspace owes more than it has. Does not include credit limited to specific features; those grants appear in grants with a non-empty features list. Usage from the last minute or two may not be included yet.
+  """
+  balanceUsd: Float!
+  """
+  Credit grants that can be spent now, in the order they are spent. balanceUsd is the remaining amount of the grants with an empty features list, minus usage billed when no credit was left. The other grants can only pay for the listed features.
+  """
+  grants(
+    """
+    Returns results after this cursor. Pair with `first` and the previous page's `endCursor` to fetch the next page. Keep the filters and ordering unchanged between pages. Cannot be combined with `last` or `before`.
+    """
+    after: String
+    """
+    Returns results before this cursor. Pair with `last` to paginate backward, using a cursor returned by the same connection. Keep the filters and ordering unchanged between pages. Cannot be combined with `first` or `after`.
+    """
+    before: String
+    """
+    The maximum number of results to return, starting after `after` if supplied. Between 1 and 250. Defaults to 50 when neither `first` nor `last` is supplied. Cannot be combined with `last` or `before`.
+    """
+    first: Int
+    """
+    The maximum number of results to return, ending before `before` if supplied. Between 1 and 250. Cannot be combined with `first` or `after`.
+    """
+    last: Int
+  ): UsageCreditGrantConnection!
+}
+
+"""
+An amount of AI credit added to the workspace.
+"""
+type UsageCreditGrant {
+  """
+  When the grant expires. Any amount still remaining is lost.
+  """
+  expiresAt: DateTime!
+  """
+  Features this grant can pay for. Empty means any AI feature.
+  """
+  features: [UsageFeature!]!
+  """
+  The unique identifier of the grant.
+  """
+  id: ID!
+  """
+  The amount the grant started with, in USD.
+  """
+  initialAmountUsd: Float!
+  """
+  The amount of the grant not yet spent, in USD.
+  """
+  remainingAmountUsd: Float!
+  """
+  When the grant became available.
+  """
+  startsAt: DateTime!
+}
+
+"""
+A page of results. Read `nodes` for the resources, or `edges` if you also need a cursor for each result. Use `pageInfo` to fetch further pages; a connection may contain fewer results than the requested page size.
+"""
+type UsageCreditGrantConnection {
+  """
+  The page's results paired with their cursors.
+  """
+  edges: [UsageCreditGrantEdge!]!
+  """
+  The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction.
+  """
+  nodes: [UsageCreditGrant!]!
+  """
+  Cursors and availability of pages before and after this one.
+  """
+  pageInfo: PageInfo!
+}
+
+"""
+A result and its pagination cursor.
+"""
+type UsageCreditGrantEdge {
+  """
+  An opaque cursor for this result. Pass it unchanged to `before` or `after`.
+  """
+  cursor: String!
+  """
+  The resource at this position in the result list.
+  """
+  node: UsageCreditGrant!
+}
+
+"""
+An AI feature whose usage is billed against credits.
+"""
+enum UsageFeature {
+  """
+  Loop runs, including coding sessions a Loop starts.
+  """
+  agentAutomation
+  """
+  Linear Code coding sessions.
+  """
+  codingAgent
+  """
+  Linear Review pull request reviews.
+  """
+  linearReview
+  """
+  Triage autopilot work on issues that enter triage.
+  """
+  triageAutopilot
+}
+
+"""
+Compares the billed AI feature. All supplied conditions must match.
+"""
+input UsageFeatureComparator {
+  """
+  Matches the given value.
+  """
+  eq: UsageFeature
+  """
+  Values to include in the match. For scalar comparisons, matches any listed value. An empty list matches nothing.
+  """
+  in: [UsageFeature!]
+  """
+  Excludes the given value.
+  """
+  neq: UsageFeature
+  """
+  Values to exclude from the match. For scalar comparisons, an empty list adds no restriction.
+  """
+  nin: [UsageFeature!]
+}
+
+"""
+Filters stored Loop attribution. All supplied conditions must match.
+"""
+input UsageLoopFilter {
+  """
+  Compares the stored attributed Loop ID.
+  """
+  id: IDComparator
+  """
+  True matches spend with no attributed Loop; false requires an attributed Loop.
+  """
+  null: Boolean
+}
+
+"""
+A usage session and its billed spend in the requested period. Multiple usage sessions can refer to the same coding session.
+"""
+type UsageSessionSpend {
+  """
+  The coding session. Null when absent, deleted or inaccessible to the caller.
+  """
+  agentSession: AgentSession
+  """
+  The coding session ID, for Linear Code sessions.
+  """
+  agentSessionId: String
+  """
+  Billed spend for this usage session in the requested period, in USD, regardless of whether it is covered by credit.
+  """
+  amountUsd: Float!
+  """
+  The feature the session's spend was billed to.
+  """
+  feature: UsageFeature!
+  """
+  The usage session ID.
+  """
+  id: ID!
+  """
+  The issue. Null when absent, deleted or inaccessible to the caller.
+  """
+  issue: Issue
+  """
+  The issue a coding session worked on.
+  """
+  issueId: String
+  """
+  When the session last had billed activity. Can be after the period end.
+  """
+  lastActivityAt: DateTime!
+  """
+  The Loop. Null when absent, deleted or inaccessible to the caller.
+  """
+  loop: WorkflowDefinition
+  """
+  The Loop ID, for Loop runs.
+  """
+  loopId: String
+  """
+  When the session started. Can be before the period start.
+  """
+  startedAt: DateTime!
+  """
+  The team. Null when absent, deleted or inaccessible to the caller.
+  """
+  team: Team
+  """
+  The team the session's spend is attributed to. Null for spend with no team.
+  """
+  teamId: String
+  """
+  Total billed spend for this usage session, including outside the requested period, in USD.
+  """
+  totalAmountUsd: Float!
+  """
+  The user. Null when absent, deleted or inaccessible to the caller.
+  """
+  user: User
+  """
+  The user who started the session. Null for Loop runs and workspace spend, such as triage autopilot.
+  """
+  userId: String
+}
+
+"""
+A page of results. Read `nodes` for the resources, or `edges` if you also need a cursor for each result. Use `pageInfo` to fetch further pages; a connection may contain fewer results than the requested page size.
+"""
+type UsageSessionSpendConnection {
+  """
+  The page's results paired with their cursors.
+  """
+  edges: [UsageSessionSpendEdge!]!
+  """
+  The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction.
+  """
+  nodes: [UsageSessionSpend!]!
+  """
+  Cursors and availability of pages before and after this one.
+  """
+  pageInfo: PageInfo!
+}
+
+"""
+A result and its pagination cursor.
+"""
+type UsageSessionSpendEdge {
+  """
+  An opaque cursor for this result. Pass it unchanged to `before` or `after`.
+  """
+  cursor: String!
+  """
+  The resource at this position in the result list.
+  """
+  node: UsageSessionSpend!
+}
+
+"""
+A page of AI spend rows and totals for the filtered period.
+"""
+type UsageSpendConnection {
+  """
+  The page's results paired with their cursors.
+  """
+  edges: [UsageSpendRowEdge!]!
+  """
+  The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction.
+  """
+  nodes: [UsageSpendRow!]!
+  """
+  Cursors and availability of pages before and after this one.
+  """
+  pageInfo: PageInfo!
+  """
+  Total billed spend in the requested period after filters are applied, in USD, before pagination.
+  """
+  totalAmountUsd: Float!
+  """
+  Distinct usage sessions with spend in the filtered period before pagination. Not the sum of row counts, because a session can appear in several rows.
+  """
+  totalSessionCount: Int!
+}
+
+"""
+Dimension used to group AI spend.
+"""
+enum UsageSpendDimension {
+  """
+  The AI feature the spend was billed to.
+  """
+  feature
+  """
+  The Loop for Loop runs, the user for other user spend, or neither for workspace spend.
+  """
+  source
+  """
+  The team the spend is attributed to.
+  """
+  team
+}
+
+"""
+Limits AI spend by stored attribution. All supplied conditions must match. Deleted or inaccessible entities retain their attribution IDs. Loop spend has no attributed user. To match workspace spend only, set both user: { null: true } and loop: { null: true }.
+"""
+input UsageSpendFilter {
+  """
+  Features to include. Coding sessions a Loop starts are billed to agentAutomation.
+  """
+  feature: UsageFeatureComparator
+  """
+  The Loop whose run the spend came from.
+  """
+  loop: UsageLoopFilter
+  """
+  The team the spend is attributed to.
+  """
+  team: UsageTeamFilter
+  """
+  Spend by the user, excluding Loops they created.
+  """
+  user: UsageUserFilter
+}
+
+"""
+Time bucket size for AI spend.
+"""
+enum UsageSpendInterval {
+  """
+  Calendar days in the requested time zone.
+  """
+  day
+  """
+  Calendar months in the requested time zone.
+  """
+  month
+  """
+  One bucket for the whole period.
+  """
+  none
+  """
+  Calendar weeks starting on Monday in the requested time zone.
+  """
+  week
+}
+
+"""
+Billed AI spend in one time bucket and attribution group.
+"""
+type UsageSpendRow {
+  """
+  Billed spend in this bucket and group, in USD, regardless of whether it is covered by credit.
+  """
+  amountUsd: Float!
+  """
+  End of the time bucket, exclusive, clipped to the requested period end.
+  """
+  endsAt: DateTime!
+  """
+  The feature, when grouped by feature.
+  """
+  feature: UsageFeature
+  """
+  The Loop. Null when absent, deleted or inaccessible to the caller.
+  """
+  loop: WorkflowDefinition
+  """
+  The Loop ID, when grouped by source and spend came from a Loop run.
+  """
+  loopId: String
+  """
+  Distinct usage sessions with spend in this bucket and group.
+  """
+  sessionCount: Int!
+  """
+  Start of the time bucket, clipped to the requested period start.
+  """
+  startsAt: DateTime!
+  """
+  The team. Null when absent, deleted or inaccessible to the caller.
+  """
+  team: Team
+  """
+  The team ID, when grouped by team. Null for spend with no team.
+  """
+  teamId: String
+  """
+  The user. Null when absent, deleted or inaccessible to the caller.
+  """
+  user: User
+  """
+  The user ID, when grouped by source and a user started the spend.
+  """
+  userId: String
+}
+
+"""
+A result and its pagination cursor.
+"""
+type UsageSpendRowEdge {
+  """
+  An opaque cursor for this result. Pass it unchanged to `before` or `after`.
+  """
+  cursor: String!
+  """
+  The resource at this position in the result list.
+  """
+  node: UsageSpendRow!
+}
+
+"""
+Filters the stored team attribution of AI spend. All supplied conditions must match.
+"""
+input UsageTeamFilter {
+  """
+  Compares the stored team ID.
+  """
+  id: IDComparator
+  """
+  Whether each ID condition also includes the teams' descendants. Applies to both included and excluded IDs. Defaults to false.
+  """
+  includeSubTeams: Boolean
+  """
+  True matches spend with no team; false requires a team.
+  """
+  null: Boolean
+}
+
+"""
+Filters stored user attribution. All supplied conditions must match. Loops have no user.
+"""
+input UsageUserFilter {
+  """
+  Compares the stored attributed user ID.
+  """
+  id: IDComparator
+  """
+  Use { eq: true } for spend attributed to the authenticated user or { eq: false } for spend attributed to other users. Spend with no attributed user never matches.
+  """
+  isMe: BooleanComparator
+  """
+  True matches spend with no attributed user; false requires an attributed user.
+  """
+  null: Boolean
+}
+
+"""
 A person or application account in a workspace. Workspace roles and team memberships determine which data the account can access; guests are limited to teams they join. Use viewer to identify the account making the current request, including application accounts.
 """
 type User implements Node {
@@ -43390,6 +44271,7 @@ enum UserFlagType {
   migrateThemePreference
   milestoneOnboardingIsSeenAndDismissed
   pinnedDocumentsEmptyStateDismissed
+  privateDocumentMentionToastDismissed
   projectBacklogWelcomeDismissed
   projectBoardOnboardingIsSeenAndDismissed
   projectUpdatesWelcomeDismissed
@@ -44874,6 +45756,10 @@ type ViewPreferencesValues {
   Whether agent and bot reviews without a decision, such as comments and running reviews, show on review list items. Approvals and change requests always show. Null if the preference is unset.
   """
   reviewFieldAgentActivity: Boolean
+  """
+  Whether to show the Autopilot indicator on review list items. It does not turn Autopilot on or off. Null if the preference is unset.
+  """
+  reviewFieldAutopilot: Boolean
   """
   Whether to show the review avatar field.
   """
@@ -46430,4 +47316,224 @@ type WorkspaceAnnouncementNotification implements Entity & Node & Notification {
   Related workspace announcement.
   """
   workspaceAnnouncementId: String!
+}
+
+"""
+References a workspace-level document or external link pinned to the workspace home. Pinning does not move the underlying resource.
+"""
+type WorkspacePinnedResource implements Node {
+  """
+  When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true.
+  """
+  archivedAt: DateTime
+  """
+  Sort order of this pin among the key documents of its home. Null orders the card by its sortOrder.
+  """
+  cardSortOrder: Float
+  """
+  The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
+  """
+  createdAt: DateTime!
+  """
+  The user who created the pin. Null if the user was deleted.
+  """
+  creator: User
+  """
+  The pinned document, when the pin targets a document.
+  """
+  document: Document
+  """
+  The pinned external link, when the pin targets a link.
+  """
+  entityExternalLink: EntityExternalLink
+  """
+  The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations.
+  """
+  id: ID!
+  """
+  The section this pin is grouped under on the workspace home. Null if the pin is not in a section.
+  """
+  section: WorkspaceResourceSection
+  """
+  Whether the pin shows as a card under the home's key documents instead of a row. Only document pins can be cards.
+  """
+  showAsCard: Boolean!
+  """
+  Sort order of this pin among pins in the same section (or among pins without a section).
+  """
+  sortOrder: Float!
+  """
+  When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
+  """
+  updatedAt: DateTime!
+  """
+  The user who last updated the pin. Null if the user was deleted.
+  """
+  updatedBy: User
+}
+
+"""
+Input for pinning a workspace document or link to the workspace home.
+"""
+input WorkspacePinnedResourceCreateInput {
+  """
+  Sort order among the key documents of the home.
+  """
+  cardSortOrder: Float
+  """
+  Pin this workspace document. Exactly one of documentId or entityExternalLinkId must be set.
+  """
+  documentId: String
+  """
+  Pin this workspace link. Exactly one of documentId or entityExternalLinkId must be set.
+  """
+  entityExternalLinkId: String
+  """
+  Optional id in UUID v4 format; generated if omitted.
+  """
+  id: String
+  """
+  Optional section on the workspace home to place the pin under. Without one, a pin that is not a card goes in the top section.
+  """
+  sectionId: String
+  """
+  Whether to show the pin as a card under the home's key documents instead of a row. Only document pins can be cards.
+  """
+  showAsCard: Boolean
+  """
+  Explicit sort order within the section.
+  """
+  sortOrder: Float
+}
+
+"""
+The result of a workspace pinned resource mutation.
+"""
+type WorkspacePinnedResourcePayload {
+  """
+  Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  """
+  lastSyncId: Float!
+  """
+  Whether the operation succeeded.
+  """
+  success: Boolean!
+  """
+  The pin that was created or updated.
+  """
+  workspacePinnedResource: WorkspacePinnedResource
+}
+
+"""
+Input for updating a workspace home pin.
+"""
+input WorkspacePinnedResourceUpdateInput {
+  """
+  Sort order among the key documents of the home, or null to order the card by its sort order.
+  """
+  cardSortOrder: Float
+  """
+  Move the pin to this section, or null to leave it without a section. A pin that is not a card and has no section goes in the workspace home's top section.
+  """
+  sectionId: String
+  """
+  Show the pin as a card under the home's key documents (true) or as a row (false). Only document pins can be cards.
+  """
+  showAsCard: Boolean
+  """
+  Sort order among pins in the same section.
+  """
+  sortOrder: Float
+}
+
+"""
+A titled section on the workspace home that groups pinned resources (documents and external links). Sections only organize the workspace home and do not change where resources live.
+"""
+type WorkspaceResourceSection implements Node {
+  """
+  When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true.
+  """
+  archivedAt: DateTime
+  """
+  The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
+  """
+  createdAt: DateTime!
+  """
+  The user who created the section. Null if the creator was deleted.
+  """
+  creator: User
+  """
+  The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations.
+  """
+  id: ID!
+  """
+  Whether this is the default section of the workspace home. A workspace home has at most one default section, and the server owns it.
+  """
+  isDefault: Boolean!
+  """
+  Sort order of this section among other sections on the workspace home.
+  """
+  sortOrder: Float!
+  """
+  The section title shown on the workspace home.
+  """
+  title: String!
+  """
+  When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
+  """
+  updatedAt: DateTime!
+  """
+  The user who last updated the section. Null if the user was deleted.
+  """
+  updatedBy: User
+}
+
+"""
+Input for creating a section on the workspace home.
+"""
+input WorkspaceResourceSectionCreateInput {
+  """
+  Optional id in UUID v4 format; generated if omitted.
+  """
+  id: String
+  """
+  Sort order among sections on the workspace home.
+  """
+  sortOrder: Float
+  """
+  The section title.
+  """
+  title: String!
+}
+
+"""
+The result of a workspace resource section mutation.
+"""
+type WorkspaceResourceSectionPayload {
+  """
+  Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  """
+  lastSyncId: Float!
+  """
+  Whether the operation succeeded.
+  """
+  success: Boolean!
+  """
+  The section that was created or updated.
+  """
+  workspaceResourceSection: WorkspaceResourceSection
+}
+
+"""
+Input for updating a section on the workspace home.
+"""
+input WorkspaceResourceSectionUpdateInput {
+  """
+  Sort order among sections on the workspace home.
+  """
+  sortOrder: Float
+  """
+  The section title.
+  """
+  title: String
 }
