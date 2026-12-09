@@ -15,6 +15,8 @@ describe("LinearClient", () => {
             viewer: { id: "viewerId" },
             team: {
               id: "teamId",
+              pinnedResources: [],
+              resourceSections: [],
               labels: { nodes: [{ id: "labelId" }], pageInfo: { hasNextPage: false, hasPreviousPage: false } },
               states: { nodes: [{ id: "stateId" }], pageInfo: { hasNextPage: false, hasPreviousPage: false } },
             },
