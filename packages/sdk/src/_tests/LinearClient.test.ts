@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, beforeEach, afterEach, it, expect, vi } from "vitest";
 import { JsonObject } from "type-fest";
 import { LinearClient, LinearGraphQLClient } from "../index.js";
@@ -28,6 +29,7 @@ describe("LinearClient", () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it.each([
@@ -107,6 +109,29 @@ describe("LinearClient", () => {
     await client.viewer;
 
     expect(requests.at(-1)?.headers["x-test"]).toEqual("expected");
+  });
+
+  it("sends the sdk version as the default User-Agent, ignoring the host package", async () => {
+    const { version } = JSON.parse(readFileSync(new URL("../../package.json", import.meta.url), "utf8"));
+    vi.stubEnv("npm_package_name", "host-app");
+    vi.stubEnv("npm_package_version", "9.9.9");
+    const { requests } = ctx.res(() => ({ body: { data: { viewer: { id: "viewerId" } } } }));
+    const client = new LinearClient({ apiKey: MOCK_API_KEY, apiUrl: ctx.url });
+    await client.viewer;
+
+    expect(version).toMatch(/^\d+\.\d+\.\d+/);
+    expect(requests.at(-1)?.headers["user-agent"]).toEqual(`@linear/sdk@${version}`);
+  });
+
+  it.each([
+    ["object", { "user-agent": "linear-mcp/1.0 (+https://linear.app)" }],
+    ["Headers", new Headers({ "User-Agent": "linear-mcp/1.0 (+https://linear.app)" })],
+  ] as [string, HeadersInit][])("preserves a configured User-Agent in %s form", async (_, headers) => {
+    const { requests } = ctx.res(() => ({ body: { data: { viewer: { id: "viewerId" } } } }));
+    const client = new LinearClient({ apiKey: MOCK_API_KEY, apiUrl: ctx.url, headers });
+    await client.viewer;
+
+    expect(requests.at(-1)?.headers["user-agent"]).toEqual("linear-mcp/1.0 (+https://linear.app)");
   });
 
   it("setHeader replaces headers held in a Headers instance", async () => {

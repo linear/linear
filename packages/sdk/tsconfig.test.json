@@ -5,5 +5,5 @@
     "noEmit": true,
     "skipLibCheck": true
   },
-  "include": ["src/_tests", "scripts", "tsdown.config.ts"]
+  "include": ["src/_tests", "scripts", "tsdown.config.ts", "vitest.config.ts"]
 }
