@@ -2438,7 +2438,7 @@ export type CustomerNeed = Node & {
   projectAttachment?: Maybe<ProjectAttachment>;
   /** When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp. */
   updatedAt: Scalars["DateTime"];
-  /** The URL of the source attachment linked to this need, if any. Returns the URL from either the issue attachment or project attachment. Null if the need has no attached source. */
+  /** The URL of the source attachment linked to this need, if any. Prefers the request-owned source, otherwise returns the issue or project attachment URL. Null if the need has no attached source. */
   url?: Maybe<Scalars["String"]>;
 };
 
@@ -3676,6 +3676,8 @@ export type Document = Node & {
   createdAt: Scalars["DateTime"];
   /** The user who created the document. Null if the creator's account has been deleted. */
   creator?: Maybe<User>;
+  /** The cycle that the document is associated with. Null if the document belongs to a different parent entity type. */
+  cycle?: Maybe<Cycle>;
   /** The UUID of the document’s separate content record. Use this ID for document-content history or comments attached to the content, rather than the document’s own UUID. Null if no content record exists. */
   documentContentId?: Maybe<Scalars["String"]>;
   /** What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access. */
@@ -3688,6 +3690,8 @@ export type Document = Node & {
   id: Scalars["ID"];
   /** The initiative that the document is associated with. Null if the document belongs to a different parent entity type. */
   initiative?: Maybe<Initiative>;
+  /** Whether the document is at the workspace level, outside any team, project, or other parent entity. A page under a workspace document is at the workspace level too. */
+  isWorkspaceLevel: Scalars["Boolean"];
   /** The issue that the document is associated with. Null if the document belongs to a different parent entity type. */
   issue?: Maybe<Issue>;
   /** The last template recorded as applied to this document. Later edits to the template do not replace the document’s content. Null if no template is recorded or it was deleted. */
@@ -3712,6 +3716,8 @@ export type Document = Node & {
   subscribers: UserConnection;
   /** The team that the document is associated with. Null if the document belongs to a different parent entity type. */
   team?: Maybe<Team>;
+  /** References to team homes where the document is pinned. */
+  teamPinnedResources: Array<TeamPinnedResource>;
   /** The title of the document. An empty string indicates an untitled document. */
   title: Scalars["String"];
   /** True if the document is in the trash; null otherwise. Trashed documents are archived and can be restored. */
@@ -3910,10 +3916,14 @@ export type DocumentCreateInput = {
   content?: InputMaybe<Scalars["String"]>;
   /** Creation time for imported documents. Must be in the past. Defaults to the current time. */
   createdAt?: InputMaybe<Scalars["DateTime"]>;
+  /** UUID of the containing cycle. Cannot be combined with another parent resource. */
+  cycleId?: InputMaybe<Scalars["String"]>;
   /** Emoji or decorative icon identifier for the document. */
   icon?: InputMaybe<Scalars["String"]>;
   /** The identifier in UUID v4 format. If none is provided, the backend will generate one. */
   id?: InputMaybe<Scalars["String"]>;
+  /** UUID or identifier of the containing initiative, such as I-12. Cannot be combined with another parent resource. */
+  initiativeId?: InputMaybe<Scalars["String"]>;
   /** UUID or identifier of the containing issue, such as ENG-123. Cannot be combined with another parent resource. */
   issueId?: InputMaybe<Scalars["String"]>;
   /** UUID of the template to record as last applied. Does not apply the template’s content. */
@@ -3922,6 +3932,8 @@ export type DocumentCreateInput = {
   ownerId?: InputMaybe<Scalars["String"]>;
   /** UUID of the document to create this document under, as a page (sub-document). A page is always in the same container as its parent document: omit the container fields to use the parent's, or pass the same ones. */
   parentDocumentId?: InputMaybe<Scalars["String"]>;
+  /** UUID of the acting user's workspace, to create the document at the workspace level, outside any team or project. Every workspace member can see a workspace document; guests cannot. Cannot be combined with another parent resource. */
+  parentOrganizationId?: InputMaybe<Scalars["String"]>;
   /** Creates the document in this user's private documents. Must be the acting user, or for a sub-document the owner of its private parent document. */
   personalUserId?: InputMaybe<Scalars["String"]>;
   /** UUID or identifier of the containing project, such as P-LIN-123. Cannot be combined with another parent resource. */
@@ -3979,6 +3991,8 @@ export type DocumentFilter = {
   id?: InputMaybe<IdComparator>;
   /** Conditions on the initiative that contains the document. */
   initiative?: InputMaybe<InitiativeFilter>;
+  /** Conditions on whether the document is at the workspace level. Use `eq: true` for workspace documents and `eq: false` to leave them out. */
+  isWorkspaceLevel?: InputMaybe<BooleanComparator>;
   /** Conditions on the issue that contains the document. This selects attached documents, not the issue’s own description. */
   issue?: InputMaybe<IssueFilter>;
   /** Alternative conditions; the document must match at least one. Other fields at this level must still match. An empty list adds no condition. */
@@ -4097,6 +4111,8 @@ export type DocumentSearchResult = Node & {
   createdAt: Scalars["DateTime"];
   /** The user who created the document. Null if the creator's account has been deleted. */
   creator?: Maybe<User>;
+  /** The cycle that the document is associated with. Null if the document belongs to a different parent entity type. */
+  cycle?: Maybe<Cycle>;
   /** The UUID of the document’s separate content record. Use this ID for document-content history or comments attached to the content, rather than the document’s own UUID. Null if no content record exists. */
   documentContentId?: Maybe<Scalars["String"]>;
   /** What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access. */
@@ -4109,6 +4125,8 @@ export type DocumentSearchResult = Node & {
   id: Scalars["ID"];
   /** The initiative that the document is associated with. Null if the document belongs to a different parent entity type. */
   initiative?: Maybe<Initiative>;
+  /** Whether the document is at the workspace level, outside any team, project, or other parent entity. A page under a workspace document is at the workspace level too. */
+  isWorkspaceLevel: Scalars["Boolean"];
   /** The issue that the document is associated with. Null if the document belongs to a different parent entity type. */
   issue?: Maybe<Issue>;
   /** The last template recorded as applied to this document. Later edits to the template do not replace the document’s content. Null if no template is recorded or it was deleted. */
@@ -4135,6 +4153,8 @@ export type DocumentSearchResult = Node & {
   subscribers: UserConnection;
   /** The team that the document is associated with. Null if the document belongs to a different parent entity type. */
   team?: Maybe<Team>;
+  /** References to team homes where the document is pinned. */
+  teamPinnedResources: Array<TeamPinnedResource>;
   /** The title of the document. An empty string indicates an untitled document. */
   title: Scalars["String"];
   /** True if the document is in the trash; null otherwise. Trashed documents are archived and can be restored. */
@@ -4219,10 +4239,14 @@ export type DocumentUpdateInput = {
   color?: InputMaybe<Scalars["String"]>;
   /** The replacement body in Markdown. A nonempty value replaces the whole body; omitting it, passing null, or passing an empty string leaves the current body unchanged. */
   content?: InputMaybe<Scalars["String"]>;
+  /** UUID of the destination cycle. Moves the document out of its previous container. Omitted or null values do not move it. */
+  cycleId?: InputMaybe<Scalars["String"]>;
   /** The time to record for hiding the document from its default resource view. Pass null to show it again, or omit the field to keep its current visibility. This does not trash the document. */
   hiddenAt?: InputMaybe<Scalars["DateTime"]>;
   /** Emoji or decorative icon identifier. Null clears the icon. */
   icon?: InputMaybe<Scalars["String"]>;
+  /** UUID or identifier of the destination initiative, such as I-12. Moves the document out of its previous container. Omitted or null values do not move it. */
+  initiativeId?: InputMaybe<Scalars["String"]>;
   /** UUID or identifier of the destination issue, such as ENG-123. Moves the document out of its previous container. Omitted or null values do not move it. */
   issueId?: InputMaybe<Scalars["String"]>;
   /** UUID of the template to record as last applied. Does not apply the template’s content. Pass null to clear the recorded template, or omit to keep it. */
@@ -4231,6 +4255,8 @@ export type DocumentUpdateInput = {
   ownerId?: InputMaybe<Scalars["String"]>;
   /** UUID of the document to move this document under, as a page (sub-document). The document and its pages move to the container of the parent document. Set to null to make the document a top-level document in its container. */
   parentDocumentId?: InputMaybe<Scalars["String"]>;
+  /** UUID of the acting user's workspace. Moves the document and its sub-documents to the workspace level, outside any team or project. */
+  parentOrganizationId?: InputMaybe<Scalars["String"]>;
   /** Moves the document and its sub-documents into this user's personal space. Must be the acting user. */
   personalUserId?: InputMaybe<Scalars["String"]>;
   /** UUID or identifier of the destination project, such as P-LIN-123. Moves the document out of its previous container. Omitted or null values do not move it. */
@@ -8141,6 +8167,10 @@ export type IssueCreateInput = {
   referenceCommentId?: InputMaybe<Scalars["String"]>;
   /** The UUIDs of releases to associate with the new issue. Requires release management to be available in the workspace; the releases must exist and be accessible to you. */
   releaseIds?: InputMaybe<Array<Scalars["String"]>>;
+  /** The time at which the issue will breach its SLA. Requires SLA access on the workspace, an open issue status, and a time after slaStartedAt (or the current time if slaStartedAt is omitted). Setting an SLA clears dueDate. */
+  slaBreachesAt?: InputMaybe<Scalars["DateTime"]>;
+  /** The time at which the issue’s SLA started. Requires slaBreachesAt to be set on the same request, cannot be in the future, and must be before slaBreachesAt. Defaults to the current time when slaBreachesAt is provided without slaStartedAt. */
+  slaStartedAt?: InputMaybe<Scalars["DateTime"]>;
   /** The SLA day count type for the issue. Whether SLA should be business days only or calendar days (default). */
   slaType?: InputMaybe<SLADayCountType>;
   /** Position in manually sorted lists. Lower values appear first. Set preserveSortOrderOnCreate to keep this position. */
@@ -9819,6 +9849,10 @@ export type IssueUpdateInput = {
   removedLabelIds?: InputMaybe<Array<Scalars["String"]>>;
   /** Release UUIDs to remove without replacing the full list. Cannot be combined with releaseIds. */
   removedReleaseIds?: InputMaybe<Array<Scalars["String"]>>;
+  /** The time at which the issue will breach its SLA. Pass null to remove the SLA (also clears slaStartedAt and risk thresholds, even on closed issues). Setting a non-null time requires SLA access on the workspace, an open issue status, and a time after the SLA start time. Setting an SLA clears dueDate. */
+  slaBreachesAt?: InputMaybe<Scalars["DateTime"]>;
+  /** The time at which the issue’s SLA started. Requires the issue to have an SLA (either already set or provided via slaBreachesAt in the same update), cannot be in the future, and must be before the SLA breach time. Omit when changing slaBreachesAt to reset the start time to the current time, or pass null together with slaBreachesAt: null to clear the SLA. */
+  slaStartedAt?: InputMaybe<Scalars["DateTime"]>;
   /** How to count time for the issue’s SLA: all for calendar days, or onlyBusinessDays for the team’s working days. Omit it to keep the current setting. Changing it recalculates the risk thresholds for an existing SLA. */
   slaType?: InputMaybe<SLADayCountType>;
   /** The UUID of the user recorded as snoozing the issue. For API requests, Linear sets this from the acting user when snoozedUntilAt changes; you cannot change it independently. */
@@ -11002,6 +11036,18 @@ export type Mutation = {
   teamMembershipDelete: DeletePayload;
   /** Updates the team’s position in the member’s team list. */
   teamMembershipUpdate: TeamMembershipPayload;
+  /** Pins an existing document or external link to a team home. */
+  teamPinnedResourceCreate: TeamPinnedResourcePayload;
+  /** Removes a pinned resource from a team home. */
+  teamPinnedResourceDelete: DeletePayload;
+  /** Updates a pinned resource (section and/or order). */
+  teamPinnedResourceUpdate: TeamPinnedResourcePayload;
+  /** Creates a titled section on a team home for grouping pinned resources. */
+  teamResourceSectionCreate: TeamResourceSectionPayload;
+  /** Deletes a team resource section. Its pins that are not cards are removed from the team home, and its cards stay. */
+  teamResourceSectionDelete: DeletePayload;
+  /** Updates a team resource section. */
+  teamResourceSectionUpdate: TeamResourceSectionPayload;
   /** Restores an archived team and cancels its scheduled deletion while the grace period still permits cancellation. Requires workspace team-management permission, access to the team, and capacity for another active team on the workspace’s plan. */
   teamUnarchive: TeamArchivePayload;
   /** Updates the supplied team fields. Changes require the relevant team-management permissions. */
@@ -11074,6 +11120,18 @@ export type Mutation = {
   workflowStateCreate: WorkflowStatePayload;
   /** Update a status’s name, color, description, or position. Requires permission to manage the team. Reserved and inherited statuses cannot be changed. */
   workflowStateUpdate: WorkflowStatePayload;
+  /** Pins a workspace document or link to the workspace home. */
+  workspacePinnedResourceCreate: WorkspacePinnedResourcePayload;
+  /** Removes a pin from the workspace home. */
+  workspacePinnedResourceDelete: DeletePayload;
+  /** Moves or reorders a workspace home pin. */
+  workspacePinnedResourceUpdate: WorkspacePinnedResourcePayload;
+  /** Creates a titled section on the workspace home for grouping pinned resources. */
+  workspaceResourceSectionCreate: WorkspaceResourceSectionPayload;
+  /** Deletes a workspace home section. Its pins that are not cards are removed from the workspace home, and its cards stay. */
+  workspaceResourceSectionDelete: DeletePayload;
+  /** Updates a workspace home section. */
+  workspaceResourceSectionUpdate: WorkspaceResourceSectionPayload;
 };
 
 export type MutationAgentActivityCreateArgs = {
@@ -11158,6 +11216,7 @@ export type MutationAttachmentLinkGitHubPrArgs = {
   id?: InputMaybe<Scalars["String"]>;
   issueId: Scalars["String"];
   linkKind?: InputMaybe<GitLinkKind>;
+  skipLinkback?: InputMaybe<Scalars["Boolean"]>;
   title?: InputMaybe<Scalars["String"]>;
   url: Scalars["String"];
 };
@@ -11169,6 +11228,7 @@ export type MutationAttachmentLinkGitLabMrArgs = {
   issueId: Scalars["String"];
   number: Scalars["Float"];
   projectPathWithNamespace: Scalars["String"];
+  skipLinkback?: InputMaybe<Scalars["Boolean"]>;
   title?: InputMaybe<Scalars["String"]>;
   url: Scalars["String"];
 };
@@ -11217,6 +11277,7 @@ export type MutationAttachmentLinkUrlArgs = {
   displayIconUrl?: InputMaybe<Scalars["String"]>;
   id?: InputMaybe<Scalars["String"]>;
   issueId: Scalars["String"];
+  skipLinkback?: InputMaybe<Scalars["Boolean"]>;
   title?: InputMaybe<Scalars["String"]>;
   url: Scalars["String"];
 };
@@ -12526,6 +12587,32 @@ export type MutationTeamMembershipUpdateArgs = {
   input: TeamMembershipUpdateInput;
 };
 
+export type MutationTeamPinnedResourceCreateArgs = {
+  input: TeamPinnedResourceCreateInput;
+};
+
+export type MutationTeamPinnedResourceDeleteArgs = {
+  id: Scalars["String"];
+};
+
+export type MutationTeamPinnedResourceUpdateArgs = {
+  id: Scalars["String"];
+  input: TeamPinnedResourceUpdateInput;
+};
+
+export type MutationTeamResourceSectionCreateArgs = {
+  input: TeamResourceSectionCreateInput;
+};
+
+export type MutationTeamResourceSectionDeleteArgs = {
+  id: Scalars["String"];
+};
+
+export type MutationTeamResourceSectionUpdateArgs = {
+  id: Scalars["String"];
+  input: TeamResourceSectionUpdateInput;
+};
+
 export type MutationTeamUnarchiveArgs = {
   id: Scalars["String"];
 };
@@ -12686,6 +12773,32 @@ export type MutationWorkflowStateCreateArgs = {
 export type MutationWorkflowStateUpdateArgs = {
   id: Scalars["String"];
   input: WorkflowStateUpdateInput;
+};
+
+export type MutationWorkspacePinnedResourceCreateArgs = {
+  input: WorkspacePinnedResourceCreateInput;
+};
+
+export type MutationWorkspacePinnedResourceDeleteArgs = {
+  id: Scalars["String"];
+};
+
+export type MutationWorkspacePinnedResourceUpdateArgs = {
+  id: Scalars["String"];
+  input: WorkspacePinnedResourceUpdateInput;
+};
+
+export type MutationWorkspaceResourceSectionCreateArgs = {
+  input: WorkspaceResourceSectionCreateInput;
+};
+
+export type MutationWorkspaceResourceSectionDeleteArgs = {
+  id: Scalars["String"];
+};
+
+export type MutationWorkspaceResourceSectionUpdateArgs = {
+  id: Scalars["String"];
+  input: WorkspaceResourceSectionUpdateInput;
 };
 
 /** Customer name sorting options. */
@@ -13380,6 +13493,8 @@ export type NullableDocumentFilter = {
   id?: InputMaybe<IdComparator>;
   /** Conditions on the initiative that contains the document. */
   initiative?: InputMaybe<InitiativeFilter>;
+  /** Conditions on whether the document is at the workspace level. Use `eq: true` for workspace documents and `eq: false` to leave them out. */
+  isWorkspaceLevel?: InputMaybe<BooleanComparator>;
   /** Conditions on the issue that contains the document. This selects attached documents, not the issue’s own description. */
   issue?: InputMaybe<IssueFilter>;
   /** Use true to match an unset document relation, or false to require it to be set. Omit this field when you only want to test the related record’s properties. */
@@ -17836,6 +17951,8 @@ export type PushSubscription = Node & {
 export type PushSubscriptionCreateInput = {
   /** Subscription data encoded as a JSON string. For web push, provide endpoint, keys.auth, keys.p256dh, and expirationTime; the endpoint must be a URL, both keys must be nonempty strings, and expirationTime may be null. Mobile subscriptions provide deviceToken and bundleIdentifier for the selected push service. */
   data: Scalars["String"];
+  /** Optional base64url-encoded 256-bit AES-GCM key for encrypting web push notification payloads before RFC 8291 transport. */
+  encryptionKey?: InputMaybe<Scalars["String"]>;
   /** The identifier in UUID v4 format. If none is provided, the backend will generate one. */
   id?: InputMaybe<Scalars["String"]>;
   /** The type of push subscription: 'web' for browser-based Web Push API, 'apple' for Apple Push Notification service (or 'appleDevelopment' for sandbox), or 'firebase' for Firebase Cloud Messaging (Android). */
@@ -18160,6 +18277,10 @@ export type Query = {
   teamMembership: TeamMembership;
   /** All team memberships in the workspace. */
   teamMemberships: TeamMembershipConnection;
+  /** Returns the resources pinned on a team home. */
+  teamPinnedResources: Array<TeamPinnedResource>;
+  /** Returns the sections shown on a team home. */
+  teamResourceSections: Array<TeamResourceSection>;
   /** All teams whose issues the user can access. This includes public teams and private teams the user is a member of. This may differ from `administrableTeams`, which returns teams whose settings the user can change but whose issues they don't necessarily have access to. */
   teams: TeamConnection;
   /** A template by UUID, including archived templates. */
@@ -18182,6 +18303,12 @@ export type Query = {
   usageAlert: UsageAlert;
   /** The workspace's usage-based billing alerts, such as a low or exhausted usage credit balance. Alerts for expired promotional credits are archived and excluded unless archived resources are requested. Use resolvedAt to tell an open alert from one whose condition has since cleared. Requires workspace billing permission. */
   usageAlerts: UsageAlertConnection;
+  /** [ALPHA] The workspace's AI credit balance and the credit grants it is made of. Requires the workspace billing permission. API keys and OAuth tokens also need the `admin` scope. */
+  usageCreditBalance: UsageCreditBalance;
+  /** [ALPHA] Usage sessions with billed AI spend in a period, ordered by start time ascending, then ID ascending. Includes spend regardless of whether it is covered by credit. Pending charges and spend without a session are excluded. Spend is included by the start time of its billing bucket; buckets are not split at the requested period boundaries. Requires the workspace billing permission. API keys and OAuth tokens also need the `admin` scope. */
+  usageSessions: UsageSessionSpendConnection;
+  /** [ALPHA] Billed AI spend in a period, with one row for each time bucket and group that has spend. Includes spend regardless of whether it is covered by credit. Pending charges are excluded. Spend is included by the start time of its billing bucket; buckets are not split at the requested period boundaries. Rows are ordered by bucket start ascending, then group identity ascending. Requires the workspace billing permission. API keys and OAuth tokens also need the `admin` scope. */
+  usageSpend: UsageSpendConnection;
   /** Fetches a specific user by their ID. */
   user: User;
   /** Lists all active authentication sessions for a user. Can only be called by a workspace admin or owner. */
@@ -18204,6 +18331,10 @@ export type Query = {
   workflowState: WorkflowState;
   /** Issue statuses from teams the caller can access, with cursor pagination and optional filters. */
   workflowStates: WorkflowStateConnection;
+  /** Returns the resources pinned on the workspace home. */
+  workspacePinnedResources: Array<WorkspacePinnedResource>;
+  /** Returns the sections shown on the workspace home. */
+  workspaceResourceSections: Array<WorkspaceResourceSection>;
 };
 
 export type QueryAdministrableTeamsArgs = {
@@ -19053,6 +19184,14 @@ export type QueryTeamMembershipsArgs = {
   orderBy?: InputMaybe<PaginationOrderBy>;
 };
 
+export type QueryTeamPinnedResourcesArgs = {
+  teamId: Scalars["String"];
+};
+
+export type QueryTeamResourceSectionsArgs = {
+  teamId: Scalars["String"];
+};
+
 export type QueryTeamsArgs = {
   after?: InputMaybe<Scalars["String"]>;
   before?: InputMaybe<Scalars["String"]>;
@@ -19115,6 +19254,29 @@ export type QueryUsageAlertsArgs = {
   includeArchived?: InputMaybe<Scalars["Boolean"]>;
   last?: InputMaybe<Scalars["Int"]>;
   orderBy?: InputMaybe<PaginationOrderBy>;
+};
+
+export type QueryUsageSessionsArgs = {
+  after?: InputMaybe<Scalars["String"]>;
+  before?: InputMaybe<Scalars["String"]>;
+  endsAt: Scalars["DateTime"];
+  filter?: InputMaybe<UsageSpendFilter>;
+  first?: InputMaybe<Scalars["Int"]>;
+  last?: InputMaybe<Scalars["Int"]>;
+  startsAt: Scalars["DateTime"];
+};
+
+export type QueryUsageSpendArgs = {
+  after?: InputMaybe<Scalars["String"]>;
+  before?: InputMaybe<Scalars["String"]>;
+  endsAt: Scalars["DateTime"];
+  filter?: InputMaybe<UsageSpendFilter>;
+  first?: InputMaybe<Scalars["Int"]>;
+  groupBy?: InputMaybe<Array<UsageSpendDimension>>;
+  interval?: InputMaybe<UsageSpendInterval>;
+  last?: InputMaybe<Scalars["Int"]>;
+  startsAt: Scalars["DateTime"];
+  timeZone?: InputMaybe<Scalars["String"]>;
 };
 
 export type QueryUserArgs = {
@@ -21548,6 +21710,8 @@ export type Team = Node & {
   organization: Organization;
   /** The team directly above this one in the hierarchy. A sub-team can inherit settings and resources from its parent. Null for a top-level team. */
   parent?: Maybe<Team>;
+  /** Documents and external links pinned to the team home, optionally grouped under sections. */
+  pinnedResources: Array<TeamPinnedResource>;
   /**
    * Whether the team is private. Private teams are only visible to their members and require an explicit invitation to join.
    * @deprecated Use `Team.visibility` instead.
@@ -21559,6 +21723,8 @@ export type Team = Node & {
   releasePipelines: ReleasePipelineConnection;
   /** Whether an issue needs to have a priority set before leaving triage. */
   requirePriorityToLeaveTriage: Scalars["Boolean"];
+  /** Sections shown on the team home that group pinned resources. */
+  resourceSections: Array<TeamResourceSection>;
   /** The time the team was retired from active use. Retired teams retain their data but no longer accept new issues or members. Null when the team is active; retirement is separate from archiving a team for deletion. */
   retiredAt?: Maybe<Scalars["DateTime"]>;
   /**
@@ -22081,6 +22247,8 @@ export type TeamPinnedResource = Node & {
   __typename?: "TeamPinnedResource";
   /** When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true. */
   archivedAt?: Maybe<Scalars["DateTime"]>;
+  /** Sort order of this pin among the key documents of its home. Null orders the card by its sortOrder. */
+  cardSortOrder?: Maybe<Scalars["Float"]>;
   /** The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time. */
   createdAt: Scalars["DateTime"];
   /** The user who created the pin. Null if the user was deleted. */
@@ -22093,6 +22261,8 @@ export type TeamPinnedResource = Node & {
   id: Scalars["ID"];
   /** The section this pin is grouped under on the team home. Null if the pin is not inside a section. */
   section?: Maybe<TeamResourceSection>;
+  /** Whether the pin shows as a card under the home's key documents instead of a row. Only document pins can be cards. */
+  showAsCard: Scalars["Boolean"];
   /** Sort order of this pin among pins with the same team and section (including pins without a section). */
   sortOrder: Scalars["Float"];
   /** The team home where this pin appears. */
@@ -22101,6 +22271,49 @@ export type TeamPinnedResource = Node & {
   updatedAt: Scalars["DateTime"];
   /** The user who last updated the pin. Null if the user was deleted. */
   updatedBy?: Maybe<User>;
+};
+
+/** Input for creating a team pinned resource. */
+export type TeamPinnedResourceCreateInput = {
+  /** Sort order among the key documents of the home. */
+  cardSortOrder?: InputMaybe<Scalars["Float"]>;
+  /** Pin this document. Exactly one of documentId or entityExternalLinkId must be set. */
+  documentId?: InputMaybe<Scalars["String"]>;
+  /** Pin this external link. Exactly one of documentId or entityExternalLinkId must be set. */
+  entityExternalLinkId?: InputMaybe<Scalars["String"]>;
+  /** Optional id in UUID v4 format; generated if omitted. */
+  id?: InputMaybe<Scalars["String"]>;
+  /** Optional section on that team home to place the pin under. Without one, a pin that is not a card goes in the team home's top section. */
+  sectionId?: InputMaybe<Scalars["String"]>;
+  /** Whether to show the pin as a card under the home's key documents instead of a row. Only document pins can be cards. */
+  showAsCard?: InputMaybe<Scalars["Boolean"]>;
+  /** Explicit sort order within the team/section scope. */
+  sortOrder?: InputMaybe<Scalars["Float"]>;
+  /** The team home to pin on. */
+  teamId: Scalars["String"];
+};
+
+/** The result of a team pinned resource mutation. */
+export type TeamPinnedResourcePayload = {
+  __typename?: "TeamPinnedResourcePayload";
+  /** Synchronization cursor used by Linear clients. External integrations can ignore this field. */
+  lastSyncId: Scalars["Float"];
+  /** Whether the operation succeeded. */
+  success: Scalars["Boolean"];
+  /** The pin that was created or updated. */
+  teamPinnedResource?: Maybe<TeamPinnedResource>;
+};
+
+/** Input for updating a pinned resource row. */
+export type TeamPinnedResourceUpdateInput = {
+  /** Sort order among the key documents of the home, or null to order the card by its sort order. */
+  cardSortOrder?: InputMaybe<Scalars["Float"]>;
+  /** Move the pin to this section, or null to leave the pin without a section. A pin that is not a card and has no section goes in the team home's top section. */
+  sectionId?: InputMaybe<Scalars["String"]>;
+  /** Show the pin as a card under the home's key documents (true) or as a row (false). Only document pins can be cards. */
+  showAsCard?: InputMaybe<Scalars["Boolean"]>;
+  /** Sort order among pins with the same team and section. */
+  sortOrder?: InputMaybe<Scalars["Float"]>;
 };
 
 /** A titled section on a team home that groups pinned resources (documents and external links). Sections are specific to the team home and do not change where resources live in their source team or project. */
@@ -22114,6 +22327,8 @@ export type TeamResourceSection = Node & {
   creator?: Maybe<User>;
   /** The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations. */
   id: Scalars["ID"];
+  /** Whether this is the default section of the team home. A team home has at most one default section, and the server owns it. */
+  isDefault: Scalars["Boolean"];
   /** Sort order of this section among other sections on the same team home. */
   sortOrder: Scalars["Float"];
   /** The team whose home page owns this section. */
@@ -22124,6 +22339,37 @@ export type TeamResourceSection = Node & {
   updatedAt: Scalars["DateTime"];
   /** The user who last updated the section. Null if the user was deleted. */
   updatedBy?: Maybe<User>;
+};
+
+/** Input for creating a team resource section on a team home. */
+export type TeamResourceSectionCreateInput = {
+  /** Optional id in UUID v4 format; generated if omitted. */
+  id?: InputMaybe<Scalars["String"]>;
+  /** Sort order among sections on the team home. */
+  sortOrder?: InputMaybe<Scalars["Float"]>;
+  /** The team whose home page will show this section. */
+  teamId: Scalars["String"];
+  /** The section title. */
+  title: Scalars["String"];
+};
+
+/** The result of a team resource section mutation. */
+export type TeamResourceSectionPayload = {
+  __typename?: "TeamResourceSectionPayload";
+  /** Synchronization cursor used by Linear clients. External integrations can ignore this field. */
+  lastSyncId: Scalars["Float"];
+  /** Whether the operation succeeded. */
+  success: Scalars["Boolean"];
+  /** The section that was created or updated. */
+  teamResourceSection?: Maybe<TeamResourceSection>;
+};
+
+/** Input for updating a team resource section. */
+export type TeamResourceSectionUpdateInput = {
+  /** Sort order among sections on the team home. */
+  sortOrder?: InputMaybe<Scalars["Float"]>;
+  /** The section title. */
+  title?: InputMaybe<Scalars["String"]>;
 };
 
 /** All possible roles within a team in terms of access to team settings and operations. */
@@ -22873,6 +23119,254 @@ export type UsageAlertTypeComparator = {
   nin?: InputMaybe<Array<UsageAlertType>>;
 };
 
+/** The workspace's AI credit balance. */
+export type UsageCreditBalance = {
+  __typename?: "UsageCreditBalance";
+  /** Credit that any AI feature can use, minus usage billed when no credit was left, in USD. Negative when the workspace owes more than it has. Does not include credit limited to specific features; those grants appear in grants with a non-empty features list. Usage from the last minute or two may not be included yet. */
+  balanceUsd: Scalars["Float"];
+  /** Credit grants that can be spent now, in the order they are spent. balanceUsd is the remaining amount of the grants with an empty features list, minus usage billed when no credit was left. The other grants can only pay for the listed features. */
+  grants: UsageCreditGrantConnection;
+};
+
+/** The workspace's AI credit balance. */
+export type UsageCreditBalanceGrantsArgs = {
+  after?: InputMaybe<Scalars["String"]>;
+  before?: InputMaybe<Scalars["String"]>;
+  first?: InputMaybe<Scalars["Int"]>;
+  last?: InputMaybe<Scalars["Int"]>;
+};
+
+/** An amount of AI credit added to the workspace. */
+export type UsageCreditGrant = {
+  __typename?: "UsageCreditGrant";
+  /** When the grant expires. Any amount still remaining is lost. */
+  expiresAt: Scalars["DateTime"];
+  /** Features this grant can pay for. Empty means any AI feature. */
+  features: Array<UsageFeature>;
+  /** The unique identifier of the grant. */
+  id: Scalars["ID"];
+  /** The amount the grant started with, in USD. */
+  initialAmountUsd: Scalars["Float"];
+  /** The amount of the grant not yet spent, in USD. */
+  remainingAmountUsd: Scalars["Float"];
+  /** When the grant became available. */
+  startsAt: Scalars["DateTime"];
+};
+
+/** A page of results. Read `nodes` for the resources, or `edges` if you also need a cursor for each result. Use `pageInfo` to fetch further pages; a connection may contain fewer results than the requested page size. */
+export type UsageCreditGrantConnection = {
+  __typename?: "UsageCreditGrantConnection";
+  /** The page's results paired with their cursors. */
+  edges: Array<UsageCreditGrantEdge>;
+  /** The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction. */
+  nodes: Array<UsageCreditGrant>;
+  /** Cursors and availability of pages before and after this one. */
+  pageInfo: PageInfo;
+};
+
+/** A result and its pagination cursor. */
+export type UsageCreditGrantEdge = {
+  __typename?: "UsageCreditGrantEdge";
+  /** An opaque cursor for this result. Pass it unchanged to `before` or `after`. */
+  cursor: Scalars["String"];
+  /** The resource at this position in the result list. */
+  node: UsageCreditGrant;
+};
+
+/** An AI feature whose usage is billed against credits. */
+export enum UsageFeature {
+  /** Loop runs, including coding sessions a Loop starts. */
+  AgentAutomation = "agentAutomation",
+  /** Linear Code coding sessions. */
+  CodingAgent = "codingAgent",
+  /** Linear Review pull request reviews. */
+  LinearReview = "linearReview",
+  /** Triage autopilot work on issues that enter triage. */
+  TriageAutopilot = "triageAutopilot",
+}
+
+/** Compares the billed AI feature. All supplied conditions must match. */
+export type UsageFeatureComparator = {
+  /** Matches the given value. */
+  eq?: InputMaybe<UsageFeature>;
+  /** Values to include in the match. For scalar comparisons, matches any listed value. An empty list matches nothing. */
+  in?: InputMaybe<Array<UsageFeature>>;
+  /** Excludes the given value. */
+  neq?: InputMaybe<UsageFeature>;
+  /** Values to exclude from the match. For scalar comparisons, an empty list adds no restriction. */
+  nin?: InputMaybe<Array<UsageFeature>>;
+};
+
+/** Filters stored Loop attribution. All supplied conditions must match. */
+export type UsageLoopFilter = {
+  /** Compares the stored attributed Loop ID. */
+  id?: InputMaybe<IdComparator>;
+  /** True matches spend with no attributed Loop; false requires an attributed Loop. */
+  null?: InputMaybe<Scalars["Boolean"]>;
+};
+
+/** A usage session and its billed spend in the requested period. Multiple usage sessions can refer to the same coding session. */
+export type UsageSessionSpend = {
+  __typename?: "UsageSessionSpend";
+  /** The coding session. Null when absent, deleted or inaccessible to the caller. */
+  agentSession?: Maybe<AgentSession>;
+  /** The coding session ID, for Linear Code sessions. */
+  agentSessionId?: Maybe<Scalars["String"]>;
+  /** Billed spend for this usage session in the requested period, in USD, regardless of whether it is covered by credit. */
+  amountUsd: Scalars["Float"];
+  /** The feature the session's spend was billed to. */
+  feature: UsageFeature;
+  /** The usage session ID. */
+  id: Scalars["ID"];
+  /** The issue. Null when absent, deleted or inaccessible to the caller. */
+  issue?: Maybe<Issue>;
+  /** The issue a coding session worked on. */
+  issueId?: Maybe<Scalars["String"]>;
+  /** When the session last had billed activity. Can be after the period end. */
+  lastActivityAt: Scalars["DateTime"];
+  /** The Loop. Null when absent, deleted or inaccessible to the caller. */
+  loop?: Maybe<WorkflowDefinition>;
+  /** The Loop ID, for Loop runs. */
+  loopId?: Maybe<Scalars["String"]>;
+  /** When the session started. Can be before the period start. */
+  startedAt: Scalars["DateTime"];
+  /** The team. Null when absent, deleted or inaccessible to the caller. */
+  team?: Maybe<Team>;
+  /** The team the session's spend is attributed to. Null for spend with no team. */
+  teamId?: Maybe<Scalars["String"]>;
+  /** Total billed spend for this usage session, including outside the requested period, in USD. */
+  totalAmountUsd: Scalars["Float"];
+  /** The user. Null when absent, deleted or inaccessible to the caller. */
+  user?: Maybe<User>;
+  /** The user who started the session. Null for Loop runs and workspace spend, such as triage autopilot. */
+  userId?: Maybe<Scalars["String"]>;
+};
+
+/** A page of results. Read `nodes` for the resources, or `edges` if you also need a cursor for each result. Use `pageInfo` to fetch further pages; a connection may contain fewer results than the requested page size. */
+export type UsageSessionSpendConnection = {
+  __typename?: "UsageSessionSpendConnection";
+  /** The page's results paired with their cursors. */
+  edges: Array<UsageSessionSpendEdge>;
+  /** The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction. */
+  nodes: Array<UsageSessionSpend>;
+  /** Cursors and availability of pages before and after this one. */
+  pageInfo: PageInfo;
+};
+
+/** A result and its pagination cursor. */
+export type UsageSessionSpendEdge = {
+  __typename?: "UsageSessionSpendEdge";
+  /** An opaque cursor for this result. Pass it unchanged to `before` or `after`. */
+  cursor: Scalars["String"];
+  /** The resource at this position in the result list. */
+  node: UsageSessionSpend;
+};
+
+/** A page of AI spend rows and totals for the filtered period. */
+export type UsageSpendConnection = {
+  __typename?: "UsageSpendConnection";
+  /** The page's results paired with their cursors. */
+  edges: Array<UsageSpendRowEdge>;
+  /** The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction. */
+  nodes: Array<UsageSpendRow>;
+  /** Cursors and availability of pages before and after this one. */
+  pageInfo: PageInfo;
+  /** Total billed spend in the requested period after filters are applied, in USD, before pagination. */
+  totalAmountUsd: Scalars["Float"];
+  /** Distinct usage sessions with spend in the filtered period before pagination. Not the sum of row counts, because a session can appear in several rows. */
+  totalSessionCount: Scalars["Int"];
+};
+
+/** Dimension used to group AI spend. */
+export enum UsageSpendDimension {
+  /** The AI feature the spend was billed to. */
+  Feature = "feature",
+  /** The Loop for Loop runs, the user for other user spend, or neither for workspace spend. */
+  Source = "source",
+  /** The team the spend is attributed to. */
+  Team = "team",
+}
+
+/** Limits AI spend by stored attribution. All supplied conditions must match. Deleted or inaccessible entities retain their attribution IDs. Loop spend has no attributed user. To match workspace spend only, set both user: { null: true } and loop: { null: true }. */
+export type UsageSpendFilter = {
+  /** Features to include. Coding sessions a Loop starts are billed to agentAutomation. */
+  feature?: InputMaybe<UsageFeatureComparator>;
+  /** The Loop whose run the spend came from. */
+  loop?: InputMaybe<UsageLoopFilter>;
+  /** The team the spend is attributed to. */
+  team?: InputMaybe<UsageTeamFilter>;
+  /** Spend by the user, excluding Loops they created. */
+  user?: InputMaybe<UsageUserFilter>;
+};
+
+/** Time bucket size for AI spend. */
+export enum UsageSpendInterval {
+  /** Calendar days in the requested time zone. */
+  Day = "day",
+  /** Calendar months in the requested time zone. */
+  Month = "month",
+  /** One bucket for the whole period. */
+  None = "none",
+  /** Calendar weeks starting on Monday in the requested time zone. */
+  Week = "week",
+}
+
+/** Billed AI spend in one time bucket and attribution group. */
+export type UsageSpendRow = {
+  __typename?: "UsageSpendRow";
+  /** Billed spend in this bucket and group, in USD, regardless of whether it is covered by credit. */
+  amountUsd: Scalars["Float"];
+  /** End of the time bucket, exclusive, clipped to the requested period end. */
+  endsAt: Scalars["DateTime"];
+  /** The feature, when grouped by feature. */
+  feature?: Maybe<UsageFeature>;
+  /** The Loop. Null when absent, deleted or inaccessible to the caller. */
+  loop?: Maybe<WorkflowDefinition>;
+  /** The Loop ID, when grouped by source and spend came from a Loop run. */
+  loopId?: Maybe<Scalars["String"]>;
+  /** Distinct usage sessions with spend in this bucket and group. */
+  sessionCount: Scalars["Int"];
+  /** Start of the time bucket, clipped to the requested period start. */
+  startsAt: Scalars["DateTime"];
+  /** The team. Null when absent, deleted or inaccessible to the caller. */
+  team?: Maybe<Team>;
+  /** The team ID, when grouped by team. Null for spend with no team. */
+  teamId?: Maybe<Scalars["String"]>;
+  /** The user. Null when absent, deleted or inaccessible to the caller. */
+  user?: Maybe<User>;
+  /** The user ID, when grouped by source and a user started the spend. */
+  userId?: Maybe<Scalars["String"]>;
+};
+
+/** A result and its pagination cursor. */
+export type UsageSpendRowEdge = {
+  __typename?: "UsageSpendRowEdge";
+  /** An opaque cursor for this result. Pass it unchanged to `before` or `after`. */
+  cursor: Scalars["String"];
+  /** The resource at this position in the result list. */
+  node: UsageSpendRow;
+};
+
+/** Filters the stored team attribution of AI spend. All supplied conditions must match. */
+export type UsageTeamFilter = {
+  /** Compares the stored team ID. */
+  id?: InputMaybe<IdComparator>;
+  /** Whether each ID condition also includes the teams' descendants. Applies to both included and excluded IDs. Defaults to false. */
+  includeSubTeams?: InputMaybe<Scalars["Boolean"]>;
+  /** True matches spend with no team; false requires a team. */
+  null?: InputMaybe<Scalars["Boolean"]>;
+};
+
+/** Filters stored user attribution. All supplied conditions must match. Loops have no user. */
+export type UsageUserFilter = {
+  /** Compares the stored attributed user ID. */
+  id?: InputMaybe<IdComparator>;
+  /** Use { eq: true } for spend attributed to the authenticated user or { eq: false } for spend attributed to other users. Spend with no attributed user never matches. */
+  isMe?: InputMaybe<BooleanComparator>;
+  /** True matches spend with no attributed user; false requires an attributed user. */
+  null?: InputMaybe<Scalars["Boolean"]>;
+};
+
 /** A person or application account in a workspace. Workspace roles and team memberships determine which data the account can access; guests are limited to teams they join. Use viewer to identify the account making the current request, including application accounts. */
 export type User = Node & {
   __typename?: "User";
@@ -23221,6 +23715,7 @@ export enum UserFlagType {
   MigrateThemePreference = "migrateThemePreference",
   MilestoneOnboardingIsSeenAndDismissed = "milestoneOnboardingIsSeenAndDismissed",
   PinnedDocumentsEmptyStateDismissed = "pinnedDocumentsEmptyStateDismissed",
+  PrivateDocumentMentionToastDismissed = "privateDocumentMentionToastDismissed",
   ProjectBacklogWelcomeDismissed = "projectBacklogWelcomeDismissed",
   ProjectBoardOnboardingIsSeenAndDismissed = "projectBoardOnboardingIsSeenAndDismissed",
   ProjectUpdatesWelcomeDismissed = "projectUpdatesWelcomeDismissed",
@@ -24050,6 +24545,8 @@ export type ViewPreferencesValues = {
   releasePipelinesViewOrdering?: Maybe<Scalars["String"]>;
   /** Whether agent and bot reviews without a decision, such as comments and running reviews, show on review list items. Approvals and change requests always show. Null if the preference is unset. */
   reviewFieldAgentActivity?: Maybe<Scalars["Boolean"]>;
+  /** Whether to show the Autopilot indicator on review list items. It does not turn Autopilot on or off. Null if the preference is unset. */
+  reviewFieldAutopilot?: Maybe<Scalars["Boolean"]>;
   /** Whether to show the review avatar field. */
   reviewFieldAvatar?: Maybe<Scalars["Boolean"]>;
   /** No longer used. Previously controlled the review checks field. */
@@ -24960,6 +25457,128 @@ export type WorkspaceAnnouncementNotification = Entity &
     workspaceAnnouncementId: Scalars["String"];
   };
 
+/** References a workspace-level document or external link pinned to the workspace home. Pinning does not move the underlying resource. */
+export type WorkspacePinnedResource = Node & {
+  __typename?: "WorkspacePinnedResource";
+  /** When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true. */
+  archivedAt?: Maybe<Scalars["DateTime"]>;
+  /** Sort order of this pin among the key documents of its home. Null orders the card by its sortOrder. */
+  cardSortOrder?: Maybe<Scalars["Float"]>;
+  /** The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time. */
+  createdAt: Scalars["DateTime"];
+  /** The user who created the pin. Null if the user was deleted. */
+  creator?: Maybe<User>;
+  /** The pinned document, when the pin targets a document. */
+  document?: Maybe<Document>;
+  /** The pinned external link, when the pin targets a link. */
+  entityExternalLink?: Maybe<EntityExternalLink>;
+  /** The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations. */
+  id: Scalars["ID"];
+  /** The section this pin is grouped under on the workspace home. Null if the pin is not in a section. */
+  section?: Maybe<WorkspaceResourceSection>;
+  /** Whether the pin shows as a card under the home's key documents instead of a row. Only document pins can be cards. */
+  showAsCard: Scalars["Boolean"];
+  /** Sort order of this pin among pins in the same section (or among pins without a section). */
+  sortOrder: Scalars["Float"];
+  /** When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp. */
+  updatedAt: Scalars["DateTime"];
+  /** The user who last updated the pin. Null if the user was deleted. */
+  updatedBy?: Maybe<User>;
+};
+
+/** Input for pinning a workspace document or link to the workspace home. */
+export type WorkspacePinnedResourceCreateInput = {
+  /** Sort order among the key documents of the home. */
+  cardSortOrder?: InputMaybe<Scalars["Float"]>;
+  /** Pin this workspace document. Exactly one of documentId or entityExternalLinkId must be set. */
+  documentId?: InputMaybe<Scalars["String"]>;
+  /** Pin this workspace link. Exactly one of documentId or entityExternalLinkId must be set. */
+  entityExternalLinkId?: InputMaybe<Scalars["String"]>;
+  /** Optional id in UUID v4 format; generated if omitted. */
+  id?: InputMaybe<Scalars["String"]>;
+  /** Optional section on the workspace home to place the pin under. Without one, a pin that is not a card goes in the top section. */
+  sectionId?: InputMaybe<Scalars["String"]>;
+  /** Whether to show the pin as a card under the home's key documents instead of a row. Only document pins can be cards. */
+  showAsCard?: InputMaybe<Scalars["Boolean"]>;
+  /** Explicit sort order within the section. */
+  sortOrder?: InputMaybe<Scalars["Float"]>;
+};
+
+/** The result of a workspace pinned resource mutation. */
+export type WorkspacePinnedResourcePayload = {
+  __typename?: "WorkspacePinnedResourcePayload";
+  /** Synchronization cursor used by Linear clients. External integrations can ignore this field. */
+  lastSyncId: Scalars["Float"];
+  /** Whether the operation succeeded. */
+  success: Scalars["Boolean"];
+  /** The pin that was created or updated. */
+  workspacePinnedResource?: Maybe<WorkspacePinnedResource>;
+};
+
+/** Input for updating a workspace home pin. */
+export type WorkspacePinnedResourceUpdateInput = {
+  /** Sort order among the key documents of the home, or null to order the card by its sort order. */
+  cardSortOrder?: InputMaybe<Scalars["Float"]>;
+  /** Move the pin to this section, or null to leave it without a section. A pin that is not a card and has no section goes in the workspace home's top section. */
+  sectionId?: InputMaybe<Scalars["String"]>;
+  /** Show the pin as a card under the home's key documents (true) or as a row (false). Only document pins can be cards. */
+  showAsCard?: InputMaybe<Scalars["Boolean"]>;
+  /** Sort order among pins in the same section. */
+  sortOrder?: InputMaybe<Scalars["Float"]>;
+};
+
+/** A titled section on the workspace home that groups pinned resources (documents and external links). Sections only organize the workspace home and do not change where resources live. */
+export type WorkspaceResourceSection = Node & {
+  __typename?: "WorkspaceResourceSection";
+  /** When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true. */
+  archivedAt?: Maybe<Scalars["DateTime"]>;
+  /** The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time. */
+  createdAt: Scalars["DateTime"];
+  /** The user who created the section. Null if the creator was deleted. */
+  creator?: Maybe<User>;
+  /** The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations. */
+  id: Scalars["ID"];
+  /** Whether this is the default section of the workspace home. A workspace home has at most one default section, and the server owns it. */
+  isDefault: Scalars["Boolean"];
+  /** Sort order of this section among other sections on the workspace home. */
+  sortOrder: Scalars["Float"];
+  /** The section title shown on the workspace home. */
+  title: Scalars["String"];
+  /** When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp. */
+  updatedAt: Scalars["DateTime"];
+  /** The user who last updated the section. Null if the user was deleted. */
+  updatedBy?: Maybe<User>;
+};
+
+/** Input for creating a section on the workspace home. */
+export type WorkspaceResourceSectionCreateInput = {
+  /** Optional id in UUID v4 format; generated if omitted. */
+  id?: InputMaybe<Scalars["String"]>;
+  /** Sort order among sections on the workspace home. */
+  sortOrder?: InputMaybe<Scalars["Float"]>;
+  /** The section title. */
+  title: Scalars["String"];
+};
+
+/** The result of a workspace resource section mutation. */
+export type WorkspaceResourceSectionPayload = {
+  __typename?: "WorkspaceResourceSectionPayload";
+  /** Synchronization cursor used by Linear clients. External integrations can ignore this field. */
+  lastSyncId: Scalars["Float"];
+  /** Whether the operation succeeded. */
+  success: Scalars["Boolean"];
+  /** The section that was created or updated. */
+  workspaceResourceSection?: Maybe<WorkspaceResourceSection>;
+};
+
+/** Input for updating a section on the workspace home. */
+export type WorkspaceResourceSectionUpdateInput = {
+  /** Sort order among sections on the workspace home. */
+  sortOrder?: InputMaybe<Scalars["Float"]>;
+  /** The section title. */
+  title?: InputMaybe<Scalars["String"]>;
+};
+
 export type SesDomainIdentityDnsRecordFragment = { __typename: "SesDomainIdentityDnsRecord" } & Pick<
   SesDomainIdentityDnsRecord,
   "content" | "name" | "type" | "isVerified"
@@ -25228,7 +25847,31 @@ export type DocumentFragment = { __typename: "Document" } & Pick<
   | "generalAccess"
   | "archivedAt"
   | "updatedAt"
+  | "isWorkspaceLevel"
 > & {
+    teamPinnedResources: Array<
+      { __typename: "TeamPinnedResource" } & Pick<
+        TeamPinnedResource,
+        "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+      > & {
+          document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+          entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+          section?: Maybe<
+            { __typename: "TeamResourceSection" } & Pick<
+              TeamResourceSection,
+              "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+            > & {
+                team: { __typename?: "Team" } & Pick<Team, "id">;
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
+          team: { __typename?: "Team" } & Pick<Team, "id">;
+          creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
+    cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
     parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
     initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
     issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -25261,8 +25904,32 @@ export type DocumentSearchResultFragment = { __typename: "DocumentSearchResult" 
   | "generalAccess"
   | "archivedAt"
   | "updatedAt"
+  | "isWorkspaceLevel"
   | "metadata"
 > & {
+    teamPinnedResources: Array<
+      { __typename: "TeamPinnedResource" } & Pick<
+        TeamPinnedResource,
+        "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+      > & {
+          document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+          entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+          section?: Maybe<
+            { __typename: "TeamResourceSection" } & Pick<
+              TeamResourceSection,
+              "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+            > & {
+                team: { __typename?: "Team" } & Pick<Team, "id">;
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
+          team: { __typename?: "Team" } & Pick<Team, "id">;
+          creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
+    cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
     parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
     initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
     issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -25470,6 +26137,38 @@ export type TeamFragment = { __typename: "Team" } & Pick<
   | "issueOrderingNoPriorityFirst"
   | "issueSortOrderDefaultToBottom"
 > & {
+    pinnedResources: Array<
+      { __typename: "TeamPinnedResource" } & Pick<
+        TeamPinnedResource,
+        "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+      > & {
+          document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+          entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+          section?: Maybe<
+            { __typename: "TeamResourceSection" } & Pick<
+              TeamResourceSection,
+              "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+            > & {
+                team: { __typename?: "Team" } & Pick<Team, "id">;
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
+          team: { __typename?: "Team" } & Pick<Team, "id">;
+          creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
+    resourceSections: Array<
+      { __typename: "TeamResourceSection" } & Pick<
+        TeamResourceSection,
+        "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+      > & {
+          team: { __typename?: "Team" } & Pick<Team, "id">;
+          creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
     integrationsSettings?: Maybe<{ __typename?: "IntegrationsSettings" } & Pick<IntegrationsSettings, "id">>;
     activeCycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
     defaultTemplateForMembers?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -26505,6 +27204,71 @@ export type UserNotificationSubscriptionFragment = { __typename: "UserNotificati
     subscriber: { __typename?: "User" } & Pick<User, "id">;
   };
 
+export type UsageSpendConnectionFragment = { __typename: "UsageSpendConnection" } & Pick<
+  UsageSpendConnection,
+  "totalSessionCount" | "totalAmountUsd"
+> & {
+    pageInfo: { __typename: "PageInfo" } & Pick<
+      PageInfo,
+      "endCursor" | "startCursor" | "hasPreviousPage" | "hasNextPage"
+    >;
+    nodes: Array<
+      { __typename: "UsageSpendRow" } & Pick<
+        UsageSpendRow,
+        "amountUsd" | "sessionCount" | "endsAt" | "startsAt" | "loopId" | "feature" | "teamId" | "userId"
+      > & {
+          loop?: Maybe<
+            { __typename: "WorkflowDefinition" } & Pick<
+              WorkflowDefinition,
+              | "conditions"
+              | "trashed"
+              | "stats"
+              | "description"
+              | "color"
+              | "triggerType"
+              | "trigger"
+              | "icon"
+              | "intelligence"
+              | "name"
+              | "activities"
+              | "schedule"
+              | "id"
+              | "createdAt"
+              | "contextViewType"
+              | "lastExecutedAt"
+              | "userContextViewType"
+              | "slugId"
+              | "groupName"
+              | "sortOrder"
+              | "type"
+              | "activationMode"
+              | "archivedAt"
+              | "updatedAt"
+              | "postResultsToEntity"
+              | "restrictEditing"
+              | "applyToSubTeams"
+              | "enabled"
+              | "runOnce"
+              | "editAccess"
+            > & {
+                customView?: Maybe<{ __typename?: "CustomView" } & Pick<CustomView, "id">>;
+                cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
+                initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
+                label?: Maybe<{ __typename?: "IssueLabel" } & Pick<IssueLabel, "id">>;
+                project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
+                user?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
+                creator: { __typename?: "User" } & Pick<User, "id">;
+                lastUpdatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
+          team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
+          user?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
+  };
+
 export type DocumentSearchPayloadFragment = { __typename: "DocumentSearchPayload" } & Pick<
   DocumentSearchPayload,
   "totalCount"
@@ -26537,8 +27301,32 @@ export type DocumentSearchPayloadFragment = { __typename: "DocumentSearchPayload
         | "generalAccess"
         | "archivedAt"
         | "updatedAt"
+        | "isWorkspaceLevel"
         | "metadata"
       > & {
+          teamPinnedResources: Array<
+            { __typename: "TeamPinnedResource" } & Pick<
+              TeamPinnedResource,
+              "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+            > & {
+                document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                section?: Maybe<
+                  { __typename: "TeamResourceSection" } & Pick<
+                    TeamResourceSection,
+                    "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                  > & {
+                      team: { __typename?: "Team" } & Pick<Team, "id">;
+                      creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                    }
+                >;
+                team: { __typename?: "Team" } & Pick<Team, "id">;
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
+          cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
           parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
           initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
           issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -27236,6 +28024,7 @@ export type CustomViewConnectionFragment = { __typename: "CustomViewConnection" 
             | "showSupervisedIssues"
             | "showTeamInitiatives"
             | "automationShowTemplates"
+            | "reviewFieldAutopilot"
             | "fieldSla"
             | "fieldSentryIssues"
             | "fieldUserPresence"
@@ -27521,6 +28310,7 @@ export type CustomViewConnectionFragment = { __typename: "CustomViewConnection" 
                 | "showSupervisedIssues"
                 | "showTeamInitiatives"
                 | "automationShowTemplates"
+                | "reviewFieldAutopilot"
                 | "fieldSla"
                 | "fieldSentryIssues"
                 | "fieldUserPresence"
@@ -27803,6 +28593,7 @@ export type CustomViewConnectionFragment = { __typename: "CustomViewConnection" 
                 | "showSupervisedIssues"
                 | "showTeamInitiatives"
                 | "automationShowTemplates"
+                | "reviewFieldAutopilot"
                 | "fieldSla"
                 | "fieldSentryIssues"
                 | "fieldUserPresence"
@@ -28169,7 +28960,31 @@ export type DocumentConnectionFragment = { __typename: "DocumentConnection" } & 
       | "generalAccess"
       | "archivedAt"
       | "updatedAt"
+      | "isWorkspaceLevel"
     > & {
+        teamPinnedResources: Array<
+          { __typename: "TeamPinnedResource" } & Pick<
+            TeamPinnedResource,
+            "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+          > & {
+              document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+              entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+              section?: Maybe<
+                { __typename: "TeamResourceSection" } & Pick<
+                  TeamResourceSection,
+                  "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                > & {
+                    team: { __typename?: "Team" } & Pick<Team, "id">;
+                    creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                    updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  }
+              >;
+              team: { __typename?: "Team" } & Pick<Team, "id">;
+              creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            }
+        >;
+        cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
         parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
         initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
         issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -30646,6 +31461,38 @@ export type TeamConnectionFragment = { __typename: "TeamConnection" } & {
       | "issueOrderingNoPriorityFirst"
       | "issueSortOrderDefaultToBottom"
     > & {
+        pinnedResources: Array<
+          { __typename: "TeamPinnedResource" } & Pick<
+            TeamPinnedResource,
+            "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+          > & {
+              document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+              entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+              section?: Maybe<
+                { __typename: "TeamResourceSection" } & Pick<
+                  TeamResourceSection,
+                  "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                > & {
+                    team: { __typename?: "Team" } & Pick<Team, "id">;
+                    creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                    updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  }
+              >;
+              team: { __typename?: "Team" } & Pick<Team, "id">;
+              creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            }
+        >;
+        resourceSections: Array<
+          { __typename: "TeamResourceSection" } & Pick<
+            TeamResourceSection,
+            "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+          > & {
+              team: { __typename?: "Team" } & Pick<Team, "id">;
+              creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            }
+        >;
         integrationsSettings?: Maybe<{ __typename?: "IntegrationsSettings" } & Pick<IntegrationsSettings, "id">>;
         activeCycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
         defaultTemplateForMembers?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -30764,6 +31611,93 @@ export type UsageAlertConnectionFragment = { __typename: "UsageAlertConnection" 
       UsageAlert,
       "type" | "id" | "createdAt" | "resolvedAt" | "metadata" | "archivedAt" | "updatedAt"
     >
+  >;
+};
+
+export type UsageCreditGrantConnectionFragment = { __typename: "UsageCreditGrantConnection" } & {
+  pageInfo: { __typename: "PageInfo" } & Pick<
+    PageInfo,
+    "endCursor" | "startCursor" | "hasPreviousPage" | "hasNextPage"
+  >;
+  nodes: Array<
+    { __typename: "UsageCreditGrant" } & Pick<
+      UsageCreditGrant,
+      "features" | "remainingAmountUsd" | "initialAmountUsd" | "id" | "startsAt" | "expiresAt"
+    >
+  >;
+};
+
+export type UsageSessionSpendConnectionFragment = { __typename: "UsageSessionSpendConnection" } & {
+  pageInfo: { __typename: "PageInfo" } & Pick<
+    PageInfo,
+    "endCursor" | "startCursor" | "hasPreviousPage" | "hasNextPage"
+  >;
+  nodes: Array<
+    { __typename: "UsageSessionSpend" } & Pick<
+      UsageSessionSpend,
+      | "amountUsd"
+      | "loopId"
+      | "agentSessionId"
+      | "feature"
+      | "issueId"
+      | "teamId"
+      | "id"
+      | "userId"
+      | "totalAmountUsd"
+      | "lastActivityAt"
+      | "startedAt"
+    > & {
+        loop?: Maybe<
+          { __typename: "WorkflowDefinition" } & Pick<
+            WorkflowDefinition,
+            | "conditions"
+            | "trashed"
+            | "stats"
+            | "description"
+            | "color"
+            | "triggerType"
+            | "trigger"
+            | "icon"
+            | "intelligence"
+            | "name"
+            | "activities"
+            | "schedule"
+            | "id"
+            | "createdAt"
+            | "contextViewType"
+            | "lastExecutedAt"
+            | "userContextViewType"
+            | "slugId"
+            | "groupName"
+            | "sortOrder"
+            | "type"
+            | "activationMode"
+            | "archivedAt"
+            | "updatedAt"
+            | "postResultsToEntity"
+            | "restrictEditing"
+            | "applyToSubTeams"
+            | "enabled"
+            | "runOnce"
+            | "editAccess"
+          > & {
+              customView?: Maybe<{ __typename?: "CustomView" } & Pick<CustomView, "id">>;
+              cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
+              initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
+              label?: Maybe<{ __typename?: "IssueLabel" } & Pick<IssueLabel, "id">>;
+              project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
+              user?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
+              creator: { __typename?: "User" } & Pick<User, "id">;
+              lastUpdatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            }
+        >;
+        agentSession?: Maybe<{ __typename?: "AgentSession" } & Pick<AgentSession, "id">>;
+        issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
+        team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
+        user?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+      }
   >;
 };
 
@@ -31962,6 +32896,16 @@ type Node_WorkspaceAnnouncementNotification_Fragment = { __typename: "WorkspaceA
   "id"
 >;
 
+type Node_WorkspacePinnedResource_Fragment = { __typename: "WorkspacePinnedResource" } & Pick<
+  WorkspacePinnedResource,
+  "id"
+>;
+
+type Node_WorkspaceResourceSection_Fragment = { __typename: "WorkspaceResourceSection" } & Pick<
+  WorkspaceResourceSection,
+  "id"
+>;
+
 export type NodeFragment =
   | Node_AccessKey_Fragment
   | Node_AgentActivity_Fragment
@@ -32080,7 +33024,9 @@ export type NodeFragment =
   | Node_WorkflowDefinition_Fragment
   | Node_WorkflowDefinitionNotification_Fragment
   | Node_WorkflowState_Fragment
-  | Node_WorkspaceAnnouncementNotification_Fragment;
+  | Node_WorkspaceAnnouncementNotification_Fragment
+  | Node_WorkspacePinnedResource_Fragment
+  | Node_WorkspaceResourceSection_Fragment;
 
 export type ViewPreferencesFragment = { __typename: "ViewPreferences" } & Pick<
   ViewPreferences,
@@ -32195,6 +33141,7 @@ export type ViewPreferencesFragment = { __typename: "ViewPreferences" } & Pick<
       | "showSupervisedIssues"
       | "showTeamInitiatives"
       | "automationShowTemplates"
+      | "reviewFieldAutopilot"
       | "fieldSla"
       | "fieldSentryIssues"
       | "fieldUserPresence"
@@ -32492,6 +33439,7 @@ export type CustomViewFragment = { __typename: "CustomView" } & Pick<
         | "showSupervisedIssues"
         | "showTeamInitiatives"
         | "automationShowTemplates"
+        | "reviewFieldAutopilot"
         | "fieldSla"
         | "fieldSentryIssues"
         | "fieldUserPresence"
@@ -32777,6 +33725,7 @@ export type CustomViewFragment = { __typename: "CustomView" } & Pick<
             | "showSupervisedIssues"
             | "showTeamInitiatives"
             | "automationShowTemplates"
+            | "reviewFieldAutopilot"
             | "fieldSla"
             | "fieldSentryIssues"
             | "fieldUserPresence"
@@ -33059,6 +34008,7 @@ export type CustomViewFragment = { __typename: "CustomView" } & Pick<
             | "showSupervisedIssues"
             | "showTeamInitiatives"
             | "automationShowTemplates"
+            | "reviewFieldAutopilot"
             | "fieldSla"
             | "fieldSentryIssues"
             | "fieldUserPresence"
@@ -33663,9 +34613,17 @@ export type WorkflowCronJobDefinitionFragment = { __typename: "WorkflowCronJobDe
 
 export type TeamResourceSectionFragment = { __typename: "TeamResourceSection" } & Pick<
   TeamResourceSection,
-  "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt"
+  "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
 > & {
     team: { __typename?: "Team" } & Pick<Team, "id">;
+    creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+    updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+  };
+
+export type WorkspaceResourceSectionFragment = { __typename: "WorkspaceResourceSection" } & Pick<
+  WorkspaceResourceSection,
+  "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+> & {
     creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
     updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
   };
@@ -33679,6 +34637,72 @@ export type UsageAlertFragment = { __typename: "UsageAlert" } & Pick<
   UsageAlert,
   "type" | "id" | "createdAt" | "resolvedAt" | "metadata" | "archivedAt" | "updatedAt"
 >;
+
+export type UsageSessionSpendFragment = { __typename: "UsageSessionSpend" } & Pick<
+  UsageSessionSpend,
+  | "amountUsd"
+  | "loopId"
+  | "agentSessionId"
+  | "feature"
+  | "issueId"
+  | "teamId"
+  | "id"
+  | "userId"
+  | "totalAmountUsd"
+  | "lastActivityAt"
+  | "startedAt"
+> & {
+    loop?: Maybe<
+      { __typename: "WorkflowDefinition" } & Pick<
+        WorkflowDefinition,
+        | "conditions"
+        | "trashed"
+        | "stats"
+        | "description"
+        | "color"
+        | "triggerType"
+        | "trigger"
+        | "icon"
+        | "intelligence"
+        | "name"
+        | "activities"
+        | "schedule"
+        | "id"
+        | "createdAt"
+        | "contextViewType"
+        | "lastExecutedAt"
+        | "userContextViewType"
+        | "slugId"
+        | "groupName"
+        | "sortOrder"
+        | "type"
+        | "activationMode"
+        | "archivedAt"
+        | "updatedAt"
+        | "postResultsToEntity"
+        | "restrictEditing"
+        | "applyToSubTeams"
+        | "enabled"
+        | "runOnce"
+        | "editAccess"
+      > & {
+          customView?: Maybe<{ __typename?: "CustomView" } & Pick<CustomView, "id">>;
+          cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
+          initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
+          label?: Maybe<{ __typename?: "IssueLabel" } & Pick<IssueLabel, "id">>;
+          project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
+          user?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
+          creator: { __typename?: "User" } & Pick<User, "id">;
+          lastUpdatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
+    agentSession?: Maybe<{ __typename?: "AgentSession" } & Pick<AgentSession, "id">>;
+    issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
+    team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
+    user?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+  };
 
 export type UserSettingsFragment = { __typename: "UserSettings" } & Pick<
   UserSettings,
@@ -35105,6 +36129,11 @@ export type EmailIntakeAddressFragment = { __typename: "EmailIntakeAddress" } & 
     creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
   };
 
+export type UsageCreditGrantFragment = { __typename: "UsageCreditGrant" } & Pick<
+  UsageCreditGrant,
+  "features" | "remainingAmountUsd" | "initialAmountUsd" | "id" | "startsAt" | "expiresAt"
+>;
+
 export type AuditEntryTypeFragment = { __typename: "AuditEntryType" } & Pick<AuditEntryType, "description" | "type">;
 
 export type OrganizationDomainFragment = { __typename: "OrganizationDomain" } & Pick<
@@ -35497,6 +36526,60 @@ export type BaseWebhookPayloadFragment = { __typename: "BaseWebhookPayload" } & 
   BaseWebhookPayload,
   "organizationId" | "webhookId" | "createdAt" | "webhookTimestamp"
 >;
+
+export type UsageSpendRowFragment = { __typename: "UsageSpendRow" } & Pick<
+  UsageSpendRow,
+  "amountUsd" | "sessionCount" | "endsAt" | "startsAt" | "loopId" | "feature" | "teamId" | "userId"
+> & {
+    loop?: Maybe<
+      { __typename: "WorkflowDefinition" } & Pick<
+        WorkflowDefinition,
+        | "conditions"
+        | "trashed"
+        | "stats"
+        | "description"
+        | "color"
+        | "triggerType"
+        | "trigger"
+        | "icon"
+        | "intelligence"
+        | "name"
+        | "activities"
+        | "schedule"
+        | "id"
+        | "createdAt"
+        | "contextViewType"
+        | "lastExecutedAt"
+        | "userContextViewType"
+        | "slugId"
+        | "groupName"
+        | "sortOrder"
+        | "type"
+        | "activationMode"
+        | "archivedAt"
+        | "updatedAt"
+        | "postResultsToEntity"
+        | "restrictEditing"
+        | "applyToSubTeams"
+        | "enabled"
+        | "runOnce"
+        | "editAccess"
+      > & {
+          customView?: Maybe<{ __typename?: "CustomView" } & Pick<CustomView, "id">>;
+          cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
+          initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
+          label?: Maybe<{ __typename?: "IssueLabel" } & Pick<IssueLabel, "id">>;
+          project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
+          user?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
+          creator: { __typename?: "User" } & Pick<User, "id">;
+          lastUpdatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          owner?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
+    team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
+    user?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+  };
 
 export type CommentChildWebhookPayloadFragment = { __typename: "CommentChildWebhookPayload" } & Pick<
   CommentChildWebhookPayload,
@@ -35919,6 +37002,7 @@ export type ViewPreferencesValuesFragment = { __typename: "ViewPreferencesValues
   | "showSupervisedIssues"
   | "showTeamInitiatives"
   | "automationShowTemplates"
+  | "reviewFieldAutopilot"
   | "fieldSla"
   | "fieldSentryIssues"
   | "fieldUserPresence"
@@ -37787,14 +38871,14 @@ export type ApplicationFragment = { __typename: "Application" } & Pick<
 
 export type TeamPinnedResourceFragment = { __typename: "TeamPinnedResource" } & Pick<
   TeamPinnedResource,
-  "sortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt"
+  "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
 > & {
     document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
     entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
     section?: Maybe<
       { __typename: "TeamResourceSection" } & Pick<
         TeamResourceSection,
-        "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt"
+        "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
       > & {
           team: { __typename?: "Team" } & Pick<Team, "id">;
           creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
@@ -37802,6 +38886,25 @@ export type TeamPinnedResourceFragment = { __typename: "TeamPinnedResource" } & 
         }
     >;
     team: { __typename?: "Team" } & Pick<Team, "id">;
+    creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+    updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+  };
+
+export type WorkspacePinnedResourceFragment = { __typename: "WorkspacePinnedResource" } & Pick<
+  WorkspacePinnedResource,
+  "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+> & {
+    document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+    entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+    section?: Maybe<
+      { __typename: "WorkspaceResourceSection" } & Pick<
+        WorkspaceResourceSection,
+        "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+      > & {
+          creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
     creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
     updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
   };
@@ -41193,6 +42296,50 @@ export type RoadmapToProjectPayloadFragment = { __typename: "RoadmapToProjectPay
   "lastSyncId" | "success"
 > & { roadmapToProject: { __typename?: "RoadmapToProject" } & Pick<RoadmapToProject, "id"> };
 
+export type TeamPinnedResourcePayloadFragment = { __typename: "TeamPinnedResourcePayload" } & Pick<
+  TeamPinnedResourcePayload,
+  "lastSyncId" | "success"
+> & {
+    teamPinnedResource?: Maybe<
+      { __typename: "TeamPinnedResource" } & Pick<
+        TeamPinnedResource,
+        "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+      > & {
+          document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+          entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+          section?: Maybe<
+            { __typename: "TeamResourceSection" } & Pick<
+              TeamResourceSection,
+              "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+            > & {
+                team: { __typename?: "Team" } & Pick<Team, "id">;
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
+          team: { __typename?: "Team" } & Pick<Team, "id">;
+          creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
+  };
+
+export type TeamResourceSectionPayloadFragment = { __typename: "TeamResourceSectionPayload" } & Pick<
+  TeamResourceSectionPayload,
+  "lastSyncId" | "success"
+> & {
+    teamResourceSection?: Maybe<
+      { __typename: "TeamResourceSection" } & Pick<
+        TeamResourceSection,
+        "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+      > & {
+          team: { __typename?: "Team" } & Pick<Team, "id">;
+          creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
+  };
+
 export type TemplatePayloadFragment = { __typename: "TemplatePayload" } & Pick<
   TemplatePayload,
   "lastSyncId" | "success"
@@ -41325,6 +42472,7 @@ export type ViewPreferencesPayloadFragment = { __typename: "ViewPreferencesPaylo
           | "showSupervisedIssues"
           | "showTeamInitiatives"
           | "automationShowTemplates"
+          | "reviewFieldAutopilot"
           | "fieldSla"
           | "fieldSentryIssues"
           | "fieldUserPresence"
@@ -41508,6 +42656,47 @@ export type WorkflowStatePayloadFragment = { __typename: "WorkflowStatePayload" 
   WorkflowStatePayload,
   "lastSyncId" | "success"
 > & { workflowState: { __typename?: "WorkflowState" } & Pick<WorkflowState, "id"> };
+
+export type WorkspacePinnedResourcePayloadFragment = { __typename: "WorkspacePinnedResourcePayload" } & Pick<
+  WorkspacePinnedResourcePayload,
+  "lastSyncId" | "success"
+> & {
+    workspacePinnedResource?: Maybe<
+      { __typename: "WorkspacePinnedResource" } & Pick<
+        WorkspacePinnedResource,
+        "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+      > & {
+          document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+          entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+          section?: Maybe<
+            { __typename: "WorkspaceResourceSection" } & Pick<
+              WorkspaceResourceSection,
+              "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+            > & {
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
+          creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
+  };
+
+export type WorkspaceResourceSectionPayloadFragment = { __typename: "WorkspaceResourceSectionPayload" } & Pick<
+  WorkspaceResourceSectionPayload,
+  "lastSyncId" | "success"
+> & {
+    workspaceResourceSection?: Maybe<
+      { __typename: "WorkspaceResourceSection" } & Pick<
+        WorkspaceResourceSection,
+        "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+      > & {
+          creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        }
+    >;
+  };
 
 export type InitiativeFilterSuggestionPayloadFragment = { __typename: "InitiativeFilterSuggestionPayload" } & Pick<
   InitiativeFilterSuggestionPayload,
@@ -43411,6 +44600,8 @@ export type UserSettingsThemeFragment = { __typename: "UserSettingsTheme" } & Pi
         }
     >;
   };
+
+export type UsageCreditBalanceFragment = { __typename: "UsageCreditBalance" } & Pick<UsageCreditBalance, "balanceUsd">;
 
 export type WelcomeMessageFragment = { __typename: "WelcomeMessage" } & Pick<
   WelcomeMessage,
@@ -47820,6 +49011,38 @@ export type AdministrableTeamsQuery = { __typename?: "Query" } & {
         | "issueOrderingNoPriorityFirst"
         | "issueSortOrderDefaultToBottom"
       > & {
+          pinnedResources: Array<
+            { __typename: "TeamPinnedResource" } & Pick<
+              TeamPinnedResource,
+              "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+            > & {
+                document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                section?: Maybe<
+                  { __typename: "TeamResourceSection" } & Pick<
+                    TeamResourceSection,
+                    "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                  > & {
+                      team: { __typename?: "Team" } & Pick<Team, "id">;
+                      creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                    }
+                >;
+                team: { __typename?: "Team" } & Pick<Team, "id">;
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
+          resourceSections: Array<
+            { __typename: "TeamResourceSection" } & Pick<
+              TeamResourceSection,
+              "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+            > & {
+                team: { __typename?: "Team" } & Pick<Team, "id">;
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
           integrationsSettings?: Maybe<{ __typename?: "IntegrationsSettings" } & Pick<IntegrationsSettings, "id">>;
           activeCycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
           defaultTemplateForMembers?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -48718,7 +49941,31 @@ export type AttachmentIssue_DocumentsQuery = { __typename?: "Query" } & {
           | "generalAccess"
           | "archivedAt"
           | "updatedAt"
+          | "isWorkspaceLevel"
         > & {
+            teamPinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -50590,6 +51837,7 @@ export type CustomViewQuery = { __typename?: "Query" } & {
           | "showSupervisedIssues"
           | "showTeamInitiatives"
           | "automationShowTemplates"
+          | "reviewFieldAutopilot"
           | "fieldSla"
           | "fieldSentryIssues"
           | "fieldUserPresence"
@@ -50875,6 +52123,7 @@ export type CustomViewQuery = { __typename?: "Query" } & {
               | "showSupervisedIssues"
               | "showTeamInitiatives"
               | "automationShowTemplates"
+              | "reviewFieldAutopilot"
               | "fieldSla"
               | "fieldSentryIssues"
               | "fieldUserPresence"
@@ -51157,6 +52406,7 @@ export type CustomViewQuery = { __typename?: "Query" } & {
               | "showSupervisedIssues"
               | "showTeamInitiatives"
               | "automationShowTemplates"
+              | "reviewFieldAutopilot"
               | "fieldSla"
               | "fieldSentryIssues"
               | "fieldUserPresence"
@@ -51702,6 +52952,7 @@ export type CustomView_OrganizationViewPreferencesQuery = { __typename?: "Query"
             | "showSupervisedIssues"
             | "showTeamInitiatives"
             | "automationShowTemplates"
+            | "reviewFieldAutopilot"
             | "fieldSla"
             | "fieldSentryIssues"
             | "fieldUserPresence"
@@ -51990,6 +53241,7 @@ export type CustomView_OrganizationViewPreferences_PreferencesQuery = { __typena
           | "showSupervisedIssues"
           | "showTeamInitiatives"
           | "automationShowTemplates"
+          | "reviewFieldAutopilot"
           | "fieldSla"
           | "fieldSentryIssues"
           | "fieldUserPresence"
@@ -52410,6 +53662,7 @@ export type CustomView_UserViewPreferencesQuery = { __typename?: "Query" } & {
             | "showSupervisedIssues"
             | "showTeamInitiatives"
             | "automationShowTemplates"
+            | "reviewFieldAutopilot"
             | "fieldSla"
             | "fieldSentryIssues"
             | "fieldUserPresence"
@@ -52698,6 +53951,7 @@ export type CustomView_UserViewPreferences_PreferencesQuery = { __typename?: "Qu
           | "showSupervisedIssues"
           | "showTeamInitiatives"
           | "automationShowTemplates"
+          | "reviewFieldAutopilot"
           | "fieldSla"
           | "fieldSentryIssues"
           | "fieldUserPresence"
@@ -52985,6 +54239,7 @@ export type CustomView_ViewPreferencesValuesQuery = { __typename?: "Query" } & {
         | "showSupervisedIssues"
         | "showTeamInitiatives"
         | "automationShowTemplates"
+        | "reviewFieldAutopilot"
         | "fieldSla"
         | "fieldSentryIssues"
         | "fieldUserPresence"
@@ -53313,6 +54568,7 @@ export type CustomViewsQuery = { __typename?: "Query" } & {
               | "showSupervisedIssues"
               | "showTeamInitiatives"
               | "automationShowTemplates"
+              | "reviewFieldAutopilot"
               | "fieldSla"
               | "fieldSentryIssues"
               | "fieldUserPresence"
@@ -53598,6 +54854,7 @@ export type CustomViewsQuery = { __typename?: "Query" } & {
                   | "showSupervisedIssues"
                   | "showTeamInitiatives"
                   | "automationShowTemplates"
+                  | "reviewFieldAutopilot"
                   | "fieldSla"
                   | "fieldSentryIssues"
                   | "fieldUserPresence"
@@ -53880,6 +55137,7 @@ export type CustomViewsQuery = { __typename?: "Query" } & {
                   | "showSupervisedIssues"
                   | "showTeamInitiatives"
                   | "automationShowTemplates"
+                  | "reviewFieldAutopilot"
                   | "fieldSla"
                   | "fieldSentryIssues"
                   | "fieldUserPresence"
@@ -54833,7 +56091,31 @@ export type DocumentQuery = { __typename?: "Query" } & {
     | "generalAccess"
     | "archivedAt"
     | "updatedAt"
+    | "isWorkspaceLevel"
   > & {
+      teamPinnedResources: Array<
+        { __typename: "TeamPinnedResource" } & Pick<
+          TeamPinnedResource,
+          "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+        > & {
+            document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+            section?: Maybe<
+              { __typename: "TeamResourceSection" } & Pick<
+                TeamResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            team: { __typename?: "Team" } & Pick<Team, "id">;
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
+      cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
       parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
       initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
       issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -55096,7 +56378,31 @@ export type DocumentsQuery = { __typename?: "Query" } & {
         | "generalAccess"
         | "archivedAt"
         | "updatedAt"
+        | "isWorkspaceLevel"
       > & {
+          teamPinnedResources: Array<
+            { __typename: "TeamPinnedResource" } & Pick<
+              TeamPinnedResource,
+              "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+            > & {
+                document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                section?: Maybe<
+                  { __typename: "TeamResourceSection" } & Pick<
+                    TeamResourceSection,
+                    "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                  > & {
+                      team: { __typename?: "Team" } & Pick<Team, "id">;
+                      creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                    }
+                >;
+                team: { __typename?: "Team" } & Pick<Team, "id">;
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
+          cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
           parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
           initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
           issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -56528,7 +57834,31 @@ export type Initiative_DocumentsQuery = { __typename?: "Query" } & {
           | "generalAccess"
           | "archivedAt"
           | "updatedAt"
+          | "isWorkspaceLevel"
         > & {
+            teamPinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -58171,7 +59501,31 @@ export type Issue_DocumentsQuery = { __typename?: "Query" } & {
           | "generalAccess"
           | "archivedAt"
           | "updatedAt"
+          | "isWorkspaceLevel"
         > & {
+            teamPinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -60278,7 +61632,31 @@ export type IssueVcsBranchSearch_DocumentsQuery = { __typename?: "Query" } & {
             | "generalAccess"
             | "archivedAt"
             | "updatedAt"
+            | "isWorkspaceLevel"
           > & {
+              teamPinnedResources: Array<
+                { __typename: "TeamPinnedResource" } & Pick<
+                  TeamPinnedResource,
+                  "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+                > & {
+                    document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                    entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                    section?: Maybe<
+                      { __typename: "TeamResourceSection" } & Pick<
+                        TeamResourceSection,
+                        "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                      > & {
+                          team: { __typename?: "Team" } & Pick<Team, "id">;
+                          creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                          updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        }
+                    >;
+                    team: { __typename?: "Team" } & Pick<Team, "id">;
+                    creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                    updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  }
+              >;
+              cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
               parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
               initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
               issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -63514,6 +64892,38 @@ export type Organization_TeamsQuery = { __typename?: "Query" } & {
           | "issueOrderingNoPriorityFirst"
           | "issueSortOrderDefaultToBottom"
         > & {
+            pinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            resourceSections: Array<
+              { __typename: "TeamResourceSection" } & Pick<
+                TeamResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
             integrationsSettings?: Maybe<{ __typename?: "IntegrationsSettings" } & Pick<IntegrationsSettings, "id">>;
             activeCycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             defaultTemplateForMembers?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -64095,7 +65505,31 @@ export type Project_DocumentsQuery = { __typename?: "Query" } & {
           | "generalAccess"
           | "archivedAt"
           | "updatedAt"
+          | "isWorkspaceLevel"
         > & {
+            teamPinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -64870,6 +66304,38 @@ export type Project_TeamsQuery = { __typename?: "Query" } & {
           | "issueOrderingNoPriorityFirst"
           | "issueSortOrderDefaultToBottom"
         > & {
+            pinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            resourceSections: Array<
+              { __typename: "TeamResourceSection" } & Pick<
+                TeamResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
             integrationsSettings?: Maybe<{ __typename?: "IntegrationsSettings" } & Pick<IntegrationsSettings, "id">>;
             activeCycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             defaultTemplateForMembers?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -66105,7 +67571,31 @@ export type Release_DocumentsQuery = { __typename?: "Query" } & {
           | "generalAccess"
           | "archivedAt"
           | "updatedAt"
+          | "isWorkspaceLevel"
         > & {
+            teamPinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -66739,6 +68229,38 @@ export type ReleasePipeline_TeamsQuery = { __typename?: "Query" } & {
           | "issueOrderingNoPriorityFirst"
           | "issueSortOrderDefaultToBottom"
         > & {
+            pinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            resourceSections: Array<
+              { __typename: "TeamResourceSection" } & Pick<
+                TeamResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
             integrationsSettings?: Maybe<{ __typename?: "IntegrationsSettings" } & Pick<IntegrationsSettings, "id">>;
             activeCycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             defaultTemplateForMembers?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -67372,8 +68894,32 @@ export type SearchDocumentsQuery = { __typename?: "Query" } & {
           | "generalAccess"
           | "archivedAt"
           | "updatedAt"
+          | "isWorkspaceLevel"
           | "metadata"
         > & {
+            teamPinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
@@ -67865,6 +69411,38 @@ export type TeamQuery = { __typename?: "Query" } & {
     | "issueOrderingNoPriorityFirst"
     | "issueSortOrderDefaultToBottom"
   > & {
+      pinnedResources: Array<
+        { __typename: "TeamPinnedResource" } & Pick<
+          TeamPinnedResource,
+          "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+        > & {
+            document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+            section?: Maybe<
+              { __typename: "TeamResourceSection" } & Pick<
+                TeamResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            team: { __typename?: "Team" } & Pick<Team, "id">;
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
+      resourceSections: Array<
+        { __typename: "TeamResourceSection" } & Pick<
+          TeamResourceSection,
+          "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+        > & {
+            team: { __typename?: "Team" } & Pick<Team, "id">;
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
       integrationsSettings?: Maybe<{ __typename?: "IntegrationsSettings" } & Pick<IntegrationsSettings, "id">>;
       activeCycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
       defaultTemplateForMembers?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -68668,6 +70246,52 @@ export type TeamMembershipsQuery = { __typename?: "Query" } & {
   };
 };
 
+export type TeamPinnedResourcesQueryVariables = Exact<{
+  teamId: Scalars["String"];
+}>;
+
+export type TeamPinnedResourcesQuery = { __typename?: "Query" } & {
+  teamPinnedResources: Array<
+    { __typename: "TeamPinnedResource" } & Pick<
+      TeamPinnedResource,
+      "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+    > & {
+        document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+        entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+        section?: Maybe<
+          { __typename: "TeamResourceSection" } & Pick<
+            TeamResourceSection,
+            "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+          > & {
+              team: { __typename?: "Team" } & Pick<Team, "id">;
+              creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            }
+        >;
+        team: { __typename?: "Team" } & Pick<Team, "id">;
+        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+      }
+  >;
+};
+
+export type TeamResourceSectionsQueryVariables = Exact<{
+  teamId: Scalars["String"];
+}>;
+
+export type TeamResourceSectionsQuery = { __typename?: "Query" } & {
+  teamResourceSections: Array<
+    { __typename: "TeamResourceSection" } & Pick<
+      TeamResourceSection,
+      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+    > & {
+        team: { __typename?: "Team" } & Pick<Team, "id">;
+        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+      }
+  >;
+};
+
 export type TeamsQueryVariables = Exact<{
   after?: InputMaybe<Scalars["String"]>;
   before?: InputMaybe<Scalars["String"]>;
@@ -68745,6 +70369,38 @@ export type TeamsQuery = { __typename?: "Query" } & {
         | "issueOrderingNoPriorityFirst"
         | "issueSortOrderDefaultToBottom"
       > & {
+          pinnedResources: Array<
+            { __typename: "TeamPinnedResource" } & Pick<
+              TeamPinnedResource,
+              "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+            > & {
+                document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                section?: Maybe<
+                  { __typename: "TeamResourceSection" } & Pick<
+                    TeamResourceSection,
+                    "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                  > & {
+                      team: { __typename?: "Team" } & Pick<Team, "id">;
+                      creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                    }
+                >;
+                team: { __typename?: "Team" } & Pick<Team, "id">;
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
+          resourceSections: Array<
+            { __typename: "TeamResourceSection" } & Pick<
+              TeamResourceSection,
+              "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+            > & {
+                team: { __typename?: "Team" } & Pick<Team, "id">;
+                creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              }
+          >;
           integrationsSettings?: Maybe<{ __typename?: "IntegrationsSettings" } & Pick<IntegrationsSettings, "id">>;
           activeCycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
           defaultTemplateForMembers?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -69728,6 +71384,38 @@ export type User_TeamsQuery = { __typename?: "Query" } & {
           | "issueOrderingNoPriorityFirst"
           | "issueSortOrderDefaultToBottom"
         > & {
+            pinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            resourceSections: Array<
+              { __typename: "TeamResourceSection" } & Pick<
+                TeamResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
             integrationsSettings?: Maybe<{ __typename?: "IntegrationsSettings" } & Pick<IntegrationsSettings, "id">>;
             activeCycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             defaultTemplateForMembers?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -70766,6 +72454,7 @@ export type UserViewPreferencesQuery = { __typename?: "Query" } & {
           | "showSupervisedIssues"
           | "showTeamInitiatives"
           | "automationShowTemplates"
+          | "reviewFieldAutopilot"
           | "fieldSla"
           | "fieldSentryIssues"
           | "fieldUserPresence"
@@ -71052,6 +72741,7 @@ export type UserViewPreferences_PreferencesQuery = { __typename?: "Query" } & {
         | "showSupervisedIssues"
         | "showTeamInitiatives"
         | "automationShowTemplates"
+        | "reviewFieldAutopilot"
         | "fieldSla"
         | "fieldSentryIssues"
         | "fieldUserPresence"
@@ -71971,6 +73661,38 @@ export type Viewer_TeamsQuery = { __typename?: "Query" } & {
           | "issueOrderingNoPriorityFirst"
           | "issueSortOrderDefaultToBottom"
         > & {
+            pinnedResources: Array<
+              { __typename: "TeamPinnedResource" } & Pick<
+                TeamPinnedResource,
+                "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+              > & {
+                  document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+                  entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+                  section?: Maybe<
+                    { __typename: "TeamResourceSection" } & Pick<
+                      TeamResourceSection,
+                      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+                    > & {
+                        team: { __typename?: "Team" } & Pick<Team, "id">;
+                        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                      }
+                  >;
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            resourceSections: Array<
+              { __typename: "TeamResourceSection" } & Pick<
+                TeamResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
             integrationsSettings?: Maybe<{ __typename?: "IntegrationsSettings" } & Pick<IntegrationsSettings, "id">>;
             activeCycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             defaultTemplateForMembers?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -72271,6 +73993,45 @@ export type WorkflowStatesQuery = { __typename?: "Query" } & {
   };
 };
 
+export type WorkspacePinnedResourcesQueryVariables = Exact<{ [key: string]: never }>;
+
+export type WorkspacePinnedResourcesQuery = { __typename?: "Query" } & {
+  workspacePinnedResources: Array<
+    { __typename: "WorkspacePinnedResource" } & Pick<
+      WorkspacePinnedResource,
+      "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+    > & {
+        document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+        entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+        section?: Maybe<
+          { __typename: "WorkspaceResourceSection" } & Pick<
+            WorkspaceResourceSection,
+            "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+          > & {
+              creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            }
+        >;
+        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+      }
+  >;
+};
+
+export type WorkspaceResourceSectionsQueryVariables = Exact<{ [key: string]: never }>;
+
+export type WorkspaceResourceSectionsQuery = { __typename?: "Query" } & {
+  workspaceResourceSections: Array<
+    { __typename: "WorkspaceResourceSection" } & Pick<
+      WorkspaceResourceSection,
+      "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+    > & {
+        creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+      }
+  >;
+};
+
 export type CreateAgentActivityMutationVariables = Exact<{
   input: AgentActivityCreateInput;
 }>;
@@ -72443,6 +74204,7 @@ export type AttachmentLinkGitHubPrMutationVariables = Exact<{
   id?: InputMaybe<Scalars["String"]>;
   issueId: Scalars["String"];
   linkKind?: InputMaybe<GitLinkKind>;
+  skipLinkback?: InputMaybe<Scalars["Boolean"]>;
   title?: InputMaybe<Scalars["String"]>;
   url: Scalars["String"];
 }>;
@@ -72460,6 +74222,7 @@ export type AttachmentLinkGitLabMrMutationVariables = Exact<{
   issueId: Scalars["String"];
   number: Scalars["Float"];
   projectPathWithNamespace: Scalars["String"];
+  skipLinkback?: InputMaybe<Scalars["Boolean"]>;
   title?: InputMaybe<Scalars["String"]>;
   url: Scalars["String"];
 }>;
@@ -72538,6 +74301,7 @@ export type AttachmentLinkUrlMutationVariables = Exact<{
   displayIconUrl?: InputMaybe<Scalars["String"]>;
   id?: InputMaybe<Scalars["String"]>;
   issueId: Scalars["String"];
+  skipLinkback?: InputMaybe<Scalars["Boolean"]>;
   title?: InputMaybe<Scalars["String"]>;
   url: Scalars["String"];
 }>;
@@ -83584,6 +85348,142 @@ export type UpdateTeamMembershipMutation = { __typename?: "Mutation" } & {
   > & { teamMembership?: Maybe<{ __typename?: "TeamMembership" } & Pick<TeamMembership, "id">> };
 };
 
+export type CreateTeamPinnedResourceMutationVariables = Exact<{
+  input: TeamPinnedResourceCreateInput;
+}>;
+
+export type CreateTeamPinnedResourceMutation = { __typename?: "Mutation" } & {
+  teamPinnedResourceCreate: { __typename: "TeamPinnedResourcePayload" } & Pick<
+    TeamPinnedResourcePayload,
+    "lastSyncId" | "success"
+  > & {
+      teamPinnedResource?: Maybe<
+        { __typename: "TeamPinnedResource" } & Pick<
+          TeamPinnedResource,
+          "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+        > & {
+            document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+            section?: Maybe<
+              { __typename: "TeamResourceSection" } & Pick<
+                TeamResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            team: { __typename?: "Team" } & Pick<Team, "id">;
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
+    };
+};
+
+export type DeleteTeamPinnedResourceMutationVariables = Exact<{
+  id: Scalars["String"];
+}>;
+
+export type DeleteTeamPinnedResourceMutation = { __typename?: "Mutation" } & {
+  teamPinnedResourceDelete: { __typename: "DeletePayload" } & Pick<
+    DeletePayload,
+    "lastSyncId" | "entityId" | "success"
+  >;
+};
+
+export type UpdateTeamPinnedResourceMutationVariables = Exact<{
+  id: Scalars["String"];
+  input: TeamPinnedResourceUpdateInput;
+}>;
+
+export type UpdateTeamPinnedResourceMutation = { __typename?: "Mutation" } & {
+  teamPinnedResourceUpdate: { __typename: "TeamPinnedResourcePayload" } & Pick<
+    TeamPinnedResourcePayload,
+    "lastSyncId" | "success"
+  > & {
+      teamPinnedResource?: Maybe<
+        { __typename: "TeamPinnedResource" } & Pick<
+          TeamPinnedResource,
+          "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+        > & {
+            document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+            section?: Maybe<
+              { __typename: "TeamResourceSection" } & Pick<
+                TeamResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  team: { __typename?: "Team" } & Pick<Team, "id">;
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            team: { __typename?: "Team" } & Pick<Team, "id">;
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
+    };
+};
+
+export type CreateTeamResourceSectionMutationVariables = Exact<{
+  input: TeamResourceSectionCreateInput;
+}>;
+
+export type CreateTeamResourceSectionMutation = { __typename?: "Mutation" } & {
+  teamResourceSectionCreate: { __typename: "TeamResourceSectionPayload" } & Pick<
+    TeamResourceSectionPayload,
+    "lastSyncId" | "success"
+  > & {
+      teamResourceSection?: Maybe<
+        { __typename: "TeamResourceSection" } & Pick<
+          TeamResourceSection,
+          "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+        > & {
+            team: { __typename?: "Team" } & Pick<Team, "id">;
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
+    };
+};
+
+export type DeleteTeamResourceSectionMutationVariables = Exact<{
+  id: Scalars["String"];
+}>;
+
+export type DeleteTeamResourceSectionMutation = { __typename?: "Mutation" } & {
+  teamResourceSectionDelete: { __typename: "DeletePayload" } & Pick<
+    DeletePayload,
+    "lastSyncId" | "entityId" | "success"
+  >;
+};
+
+export type UpdateTeamResourceSectionMutationVariables = Exact<{
+  id: Scalars["String"];
+  input: TeamResourceSectionUpdateInput;
+}>;
+
+export type UpdateTeamResourceSectionMutation = { __typename?: "Mutation" } & {
+  teamResourceSectionUpdate: { __typename: "TeamResourceSectionPayload" } & Pick<
+    TeamResourceSectionPayload,
+    "lastSyncId" | "success"
+  > & {
+      teamResourceSection?: Maybe<
+        { __typename: "TeamResourceSection" } & Pick<
+          TeamResourceSection,
+          "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+        > & {
+            team: { __typename?: "Team" } & Pick<Team, "id">;
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
+    };
+};
+
 export type UnarchiveTeamMutationVariables = Exact<{
   id: Scalars["String"];
 }>;
@@ -83968,6 +85868,7 @@ export type CreateViewPreferencesMutation = { __typename?: "Mutation" } & {
             | "showSupervisedIssues"
             | "showTeamInitiatives"
             | "automationShowTemplates"
+            | "reviewFieldAutopilot"
             | "fieldSla"
             | "fieldSentryIssues"
             | "fieldUserPresence"
@@ -84269,6 +86170,7 @@ export type UpdateViewPreferencesMutation = { __typename?: "Mutation" } & {
             | "showSupervisedIssues"
             | "showTeamInitiatives"
             | "automationShowTemplates"
+            | "reviewFieldAutopilot"
             | "fieldSla"
             | "fieldSentryIssues"
             | "fieldUserPresence"
@@ -84511,6 +86413,136 @@ export type UpdateWorkflowStateMutation = { __typename?: "Mutation" } & {
     };
 };
 
+export type CreateWorkspacePinnedResourceMutationVariables = Exact<{
+  input: WorkspacePinnedResourceCreateInput;
+}>;
+
+export type CreateWorkspacePinnedResourceMutation = { __typename?: "Mutation" } & {
+  workspacePinnedResourceCreate: { __typename: "WorkspacePinnedResourcePayload" } & Pick<
+    WorkspacePinnedResourcePayload,
+    "lastSyncId" | "success"
+  > & {
+      workspacePinnedResource?: Maybe<
+        { __typename: "WorkspacePinnedResource" } & Pick<
+          WorkspacePinnedResource,
+          "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+        > & {
+            document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+            section?: Maybe<
+              { __typename: "WorkspaceResourceSection" } & Pick<
+                WorkspaceResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
+    };
+};
+
+export type DeleteWorkspacePinnedResourceMutationVariables = Exact<{
+  id: Scalars["String"];
+}>;
+
+export type DeleteWorkspacePinnedResourceMutation = { __typename?: "Mutation" } & {
+  workspacePinnedResourceDelete: { __typename: "DeletePayload" } & Pick<
+    DeletePayload,
+    "lastSyncId" | "entityId" | "success"
+  >;
+};
+
+export type UpdateWorkspacePinnedResourceMutationVariables = Exact<{
+  id: Scalars["String"];
+  input: WorkspacePinnedResourceUpdateInput;
+}>;
+
+export type UpdateWorkspacePinnedResourceMutation = { __typename?: "Mutation" } & {
+  workspacePinnedResourceUpdate: { __typename: "WorkspacePinnedResourcePayload" } & Pick<
+    WorkspacePinnedResourcePayload,
+    "lastSyncId" | "success"
+  > & {
+      workspacePinnedResource?: Maybe<
+        { __typename: "WorkspacePinnedResource" } & Pick<
+          WorkspacePinnedResource,
+          "sortOrder" | "cardSortOrder" | "id" | "createdAt" | "archivedAt" | "updatedAt" | "showAsCard"
+        > & {
+            document?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            entityExternalLink?: Maybe<{ __typename?: "EntityExternalLink" } & Pick<EntityExternalLink, "id">>;
+            section?: Maybe<
+              { __typename: "WorkspaceResourceSection" } & Pick<
+                WorkspaceResourceSection,
+                "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+              > & {
+                  creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                  updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+                }
+            >;
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
+    };
+};
+
+export type CreateWorkspaceResourceSectionMutationVariables = Exact<{
+  input: WorkspaceResourceSectionCreateInput;
+}>;
+
+export type CreateWorkspaceResourceSectionMutation = { __typename?: "Mutation" } & {
+  workspaceResourceSectionCreate: { __typename: "WorkspaceResourceSectionPayload" } & Pick<
+    WorkspaceResourceSectionPayload,
+    "lastSyncId" | "success"
+  > & {
+      workspaceResourceSection?: Maybe<
+        { __typename: "WorkspaceResourceSection" } & Pick<
+          WorkspaceResourceSection,
+          "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+        > & {
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
+    };
+};
+
+export type DeleteWorkspaceResourceSectionMutationVariables = Exact<{
+  id: Scalars["String"];
+}>;
+
+export type DeleteWorkspaceResourceSectionMutation = { __typename?: "Mutation" } & {
+  workspaceResourceSectionDelete: { __typename: "DeletePayload" } & Pick<
+    DeletePayload,
+    "lastSyncId" | "entityId" | "success"
+  >;
+};
+
+export type UpdateWorkspaceResourceSectionMutationVariables = Exact<{
+  id: Scalars["String"];
+  input: WorkspaceResourceSectionUpdateInput;
+}>;
+
+export type UpdateWorkspaceResourceSectionMutation = { __typename?: "Mutation" } & {
+  workspaceResourceSectionUpdate: { __typename: "WorkspaceResourceSectionPayload" } & Pick<
+    WorkspaceResourceSectionPayload,
+    "lastSyncId" | "success"
+  > & {
+      workspaceResourceSection?: Maybe<
+        { __typename: "WorkspaceResourceSection" } & Pick<
+          WorkspaceResourceSection,
+          "sortOrder" | "id" | "createdAt" | "title" | "archivedAt" | "updatedAt" | "isDefault"
+        > & {
+            creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          }
+      >;
+    };
+};
+
 export class TypedDocumentString<TResult, TVariables>
   extends String
   implements DocumentTypeDecoration<TResult, TVariables>
@@ -84617,6 +86649,266 @@ export const PageInfoFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
     `,
   { fragmentName: "PageInfo" }
 ) as unknown as TypedDocumentString<PageInfoFragment, unknown>;
+export const WorkflowDefinitionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment WorkflowDefinition on WorkflowDefinition {
+  __typename
+  conditions
+  trashed
+  stats
+  description
+  color
+  customView {
+    id
+  }
+  cycle {
+    id
+  }
+  initiative {
+    id
+  }
+  label {
+    id
+  }
+  project {
+    id
+  }
+  user {
+    id
+  }
+  triggerType
+  trigger
+  icon
+  intelligence
+  name
+  activities
+  schedule
+  id
+  createdAt
+  team {
+    id
+  }
+  contextViewType
+  lastExecutedAt
+  userContextViewType
+  creator {
+    id
+  }
+  lastUpdatedBy {
+    id
+  }
+  owner {
+    id
+  }
+  slugId
+  groupName
+  sortOrder
+  type
+  activationMode
+  archivedAt
+  updatedAt
+  postResultsToEntity
+  restrictEditing
+  applyToSubTeams
+  enabled
+  runOnce
+  editAccess
+}
+    `,
+  { fragmentName: "WorkflowDefinition" }
+) as unknown as TypedDocumentString<WorkflowDefinitionFragment, unknown>;
+export const UsageSpendRowFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment UsageSpendRow on UsageSpendRow {
+  __typename
+  amountUsd
+  sessionCount
+  endsAt
+  startsAt
+  loopId
+  loop {
+    ...WorkflowDefinition
+  }
+  feature
+  teamId
+  team {
+    id
+  }
+  userId
+  user {
+    id
+  }
+}
+    fragment WorkflowDefinition on WorkflowDefinition {
+  __typename
+  conditions
+  trashed
+  stats
+  description
+  color
+  customView {
+    id
+  }
+  cycle {
+    id
+  }
+  initiative {
+    id
+  }
+  label {
+    id
+  }
+  project {
+    id
+  }
+  user {
+    id
+  }
+  triggerType
+  trigger
+  icon
+  intelligence
+  name
+  activities
+  schedule
+  id
+  createdAt
+  team {
+    id
+  }
+  contextViewType
+  lastExecutedAt
+  userContextViewType
+  creator {
+    id
+  }
+  lastUpdatedBy {
+    id
+  }
+  owner {
+    id
+  }
+  slugId
+  groupName
+  sortOrder
+  type
+  activationMode
+  archivedAt
+  updatedAt
+  postResultsToEntity
+  restrictEditing
+  applyToSubTeams
+  enabled
+  runOnce
+  editAccess
+}`,
+  { fragmentName: "UsageSpendRow" }
+) as unknown as TypedDocumentString<UsageSpendRowFragment, unknown>;
+export const UsageSpendConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment UsageSpendConnection on UsageSpendConnection {
+  __typename
+  pageInfo {
+    ...PageInfo
+  }
+  totalSessionCount
+  nodes {
+    ...UsageSpendRow
+  }
+  totalAmountUsd
+}
+    fragment UsageSpendRow on UsageSpendRow {
+  __typename
+  amountUsd
+  sessionCount
+  endsAt
+  startsAt
+  loopId
+  loop {
+    ...WorkflowDefinition
+  }
+  feature
+  teamId
+  team {
+    id
+  }
+  userId
+  user {
+    id
+  }
+}
+fragment PageInfo on PageInfo {
+  __typename
+  endCursor
+  startCursor
+  hasPreviousPage
+  hasNextPage
+}
+fragment WorkflowDefinition on WorkflowDefinition {
+  __typename
+  conditions
+  trashed
+  stats
+  description
+  color
+  customView {
+    id
+  }
+  cycle {
+    id
+  }
+  initiative {
+    id
+  }
+  label {
+    id
+  }
+  project {
+    id
+  }
+  user {
+    id
+  }
+  triggerType
+  trigger
+  icon
+  intelligence
+  name
+  activities
+  schedule
+  id
+  createdAt
+  team {
+    id
+  }
+  contextViewType
+  lastExecutedAt
+  userContextViewType
+  creator {
+    id
+  }
+  lastUpdatedBy {
+    id
+  }
+  owner {
+    id
+  }
+  slugId
+  groupName
+  sortOrder
+  type
+  activationMode
+  archivedAt
+  updatedAt
+  postResultsToEntity
+  restrictEditing
+  applyToSubTeams
+  enabled
+  runOnce
+  editAccess
+}`,
+  { fragmentName: "UsageSpendConnection" }
+) as unknown as TypedDocumentString<UsageSpendConnectionFragment, unknown>;
 export const ArchiveResponseFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment ArchiveResponse on ArchiveResponse {
@@ -84629,12 +86921,93 @@ export const ArchiveResponseFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
     `,
   { fragmentName: "ArchiveResponse" }
 ) as unknown as TypedDocumentString<ArchiveResponseFragment, unknown>;
+export const TeamResourceSectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+    `,
+  { fragmentName: "TeamResourceSection" }
+) as unknown as TypedDocumentString<TeamResourceSectionFragment, unknown>;
+export const TeamPinnedResourceFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}`,
+  { fragmentName: "TeamPinnedResource" }
+) as unknown as TypedDocumentString<TeamPinnedResourceFragment, unknown>;
 export const DocumentSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment DocumentSearchResult on DocumentSearchResult {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -84683,9 +87056,56 @@ export const DocumentSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentSt
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
   metadata
 }
-    `,
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}`,
   { fragmentName: "DocumentSearchResult" }
 ) as unknown as TypedDocumentString<DocumentSearchResultFragment, unknown>;
 export const DocumentSearchPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
@@ -84705,8 +87125,14 @@ export const DocumentSearchPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentS
 }
     fragment DocumentSearchResult on DocumentSearchResult {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -84755,7 +87181,27 @@ export const DocumentSearchPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentS
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
   metadata
+}
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
 }
 fragment ArchiveResponse on ArchiveResponse {
   __typename
@@ -84770,6 +87216,34 @@ fragment PageInfo on PageInfo {
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`,
   { fragmentName: "DocumentSearchPayload" }
 ) as unknown as TypedDocumentString<DocumentSearchPayloadFragment, unknown>;
@@ -87106,6 +89580,7 @@ export const ViewPreferencesValuesFragmentDoc = /*#__PURE__*/ new TypedDocumentS
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -87406,6 +89881,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -87736,6 +90212,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -88082,6 +90559,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -88763,8 +91241,14 @@ export const DocumentFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment Document on Document {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -88813,8 +91297,55 @@ export const DocumentFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
 }
-    `,
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}`,
   { fragmentName: "Document" }
 ) as unknown as TypedDocumentString<DocumentFragment, unknown>;
 export const DocumentConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
@@ -88830,8 +91361,14 @@ export const DocumentConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentStri
 }
     fragment Document on Document {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -88880,6 +91417,26 @@ export const DocumentConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentStri
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
+}
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
 }
 fragment PageInfo on PageInfo {
   __typename
@@ -88887,6 +91444,34 @@ fragment PageInfo on PageInfo {
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`,
   { fragmentName: "DocumentConnection" }
 ) as unknown as TypedDocumentString<DocumentConnectionFragment, unknown>;
@@ -89363,74 +91948,6 @@ fragment PageInfo on PageInfo {
 }`,
   { fragmentName: "ExternalUserConnection" }
 ) as unknown as TypedDocumentString<ExternalUserConnectionFragment, unknown>;
-export const WorkflowDefinitionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
-  `
-    fragment WorkflowDefinition on WorkflowDefinition {
-  __typename
-  conditions
-  trashed
-  stats
-  description
-  color
-  customView {
-    id
-  }
-  cycle {
-    id
-  }
-  initiative {
-    id
-  }
-  label {
-    id
-  }
-  project {
-    id
-  }
-  user {
-    id
-  }
-  triggerType
-  trigger
-  icon
-  intelligence
-  name
-  activities
-  schedule
-  id
-  createdAt
-  team {
-    id
-  }
-  contextViewType
-  lastExecutedAt
-  userContextViewType
-  creator {
-    id
-  }
-  lastUpdatedBy {
-    id
-  }
-  owner {
-    id
-  }
-  slugId
-  groupName
-  sortOrder
-  type
-  activationMode
-  archivedAt
-  updatedAt
-  postResultsToEntity
-  restrictEditing
-  applyToSubTeams
-  enabled
-  runOnce
-  editAccess
-}
-    `,
-  { fragmentName: "WorkflowDefinition" }
-) as unknown as TypedDocumentString<WorkflowDefinitionFragment, unknown>;
 export const FavoriteFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment Favorite on Favorite {
@@ -98019,9 +100536,15 @@ export const TeamFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   __typename
   cycleLockToActive
   cycleCalenderUrl
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   upcomingCycleCount
   autoArchivePeriod
   autoClosePeriod
+  resourceSections {
+    ...TeamResourceSection
+  }
   securitySettings
   integrationsSettings {
     id
@@ -98123,7 +100646,53 @@ export const TeamFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   issueOrderingNoPriorityFirst
   issueSortOrderDefaultToBottom
 }
-    `,
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}`,
   { fragmentName: "Team" }
 ) as unknown as TypedDocumentString<TeamFragment, unknown>;
 export const TeamConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
@@ -98141,9 +100710,15 @@ export const TeamConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   __typename
   cycleLockToActive
   cycleCalenderUrl
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   upcomingCycleCount
   autoArchivePeriod
   autoClosePeriod
+  resourceSections {
+    ...TeamResourceSection
+  }
   securitySettings
   integrationsSettings {
     id
@@ -98245,12 +100820,59 @@ export const TeamConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   issueOrderingNoPriorityFirst
   issueSortOrderDefaultToBottom
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`,
   { fragmentName: "TeamConnection" }
 ) as unknown as TypedDocumentString<TeamConnectionFragment, unknown>;
@@ -98606,6 +101228,257 @@ fragment PageInfo on PageInfo {
 }`,
   { fragmentName: "UsageAlertConnection" }
 ) as unknown as TypedDocumentString<UsageAlertConnectionFragment, unknown>;
+export const UsageCreditGrantFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment UsageCreditGrant on UsageCreditGrant {
+  __typename
+  features
+  remainingAmountUsd
+  initialAmountUsd
+  id
+  startsAt
+  expiresAt
+}
+    `,
+  { fragmentName: "UsageCreditGrant" }
+) as unknown as TypedDocumentString<UsageCreditGrantFragment, unknown>;
+export const UsageCreditGrantConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment UsageCreditGrantConnection on UsageCreditGrantConnection {
+  __typename
+  pageInfo {
+    ...PageInfo
+  }
+  nodes {
+    ...UsageCreditGrant
+  }
+}
+    fragment UsageCreditGrant on UsageCreditGrant {
+  __typename
+  features
+  remainingAmountUsd
+  initialAmountUsd
+  id
+  startsAt
+  expiresAt
+}
+fragment PageInfo on PageInfo {
+  __typename
+  endCursor
+  startCursor
+  hasPreviousPage
+  hasNextPage
+}`,
+  { fragmentName: "UsageCreditGrantConnection" }
+) as unknown as TypedDocumentString<UsageCreditGrantConnectionFragment, unknown>;
+export const UsageSessionSpendFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment UsageSessionSpend on UsageSessionSpend {
+  __typename
+  amountUsd
+  loopId
+  loop {
+    ...WorkflowDefinition
+  }
+  agentSessionId
+  agentSession {
+    id
+  }
+  feature
+  issueId
+  issue {
+    id
+  }
+  teamId
+  team {
+    id
+  }
+  id
+  userId
+  user {
+    id
+  }
+  totalAmountUsd
+  lastActivityAt
+  startedAt
+}
+    fragment WorkflowDefinition on WorkflowDefinition {
+  __typename
+  conditions
+  trashed
+  stats
+  description
+  color
+  customView {
+    id
+  }
+  cycle {
+    id
+  }
+  initiative {
+    id
+  }
+  label {
+    id
+  }
+  project {
+    id
+  }
+  user {
+    id
+  }
+  triggerType
+  trigger
+  icon
+  intelligence
+  name
+  activities
+  schedule
+  id
+  createdAt
+  team {
+    id
+  }
+  contextViewType
+  lastExecutedAt
+  userContextViewType
+  creator {
+    id
+  }
+  lastUpdatedBy {
+    id
+  }
+  owner {
+    id
+  }
+  slugId
+  groupName
+  sortOrder
+  type
+  activationMode
+  archivedAt
+  updatedAt
+  postResultsToEntity
+  restrictEditing
+  applyToSubTeams
+  enabled
+  runOnce
+  editAccess
+}`,
+  { fragmentName: "UsageSessionSpend" }
+) as unknown as TypedDocumentString<UsageSessionSpendFragment, unknown>;
+export const UsageSessionSpendConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment UsageSessionSpendConnection on UsageSessionSpendConnection {
+  __typename
+  pageInfo {
+    ...PageInfo
+  }
+  nodes {
+    ...UsageSessionSpend
+  }
+}
+    fragment UsageSessionSpend on UsageSessionSpend {
+  __typename
+  amountUsd
+  loopId
+  loop {
+    ...WorkflowDefinition
+  }
+  agentSessionId
+  agentSession {
+    id
+  }
+  feature
+  issueId
+  issue {
+    id
+  }
+  teamId
+  team {
+    id
+  }
+  id
+  userId
+  user {
+    id
+  }
+  totalAmountUsd
+  lastActivityAt
+  startedAt
+}
+fragment PageInfo on PageInfo {
+  __typename
+  endCursor
+  startCursor
+  hasPreviousPage
+  hasNextPage
+}
+fragment WorkflowDefinition on WorkflowDefinition {
+  __typename
+  conditions
+  trashed
+  stats
+  description
+  color
+  customView {
+    id
+  }
+  cycle {
+    id
+  }
+  initiative {
+    id
+  }
+  label {
+    id
+  }
+  project {
+    id
+  }
+  user {
+    id
+  }
+  triggerType
+  trigger
+  icon
+  intelligence
+  name
+  activities
+  schedule
+  id
+  createdAt
+  team {
+    id
+  }
+  contextViewType
+  lastExecutedAt
+  userContextViewType
+  creator {
+    id
+  }
+  lastUpdatedBy {
+    id
+  }
+  owner {
+    id
+  }
+  slugId
+  groupName
+  sortOrder
+  type
+  activationMode
+  archivedAt
+  updatedAt
+  postResultsToEntity
+  restrictEditing
+  applyToSubTeams
+  enabled
+  runOnce
+  editAccess
+}`,
+  { fragmentName: "UsageSessionSpendConnection" }
+) as unknown as TypedDocumentString<UsageSessionSpendConnectionFragment, unknown>;
 export const UserConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment UserConnection on UserConnection {
@@ -102832,77 +105705,6 @@ export const ApplicationFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
     `,
   { fragmentName: "Application" }
 ) as unknown as TypedDocumentString<ApplicationFragment, unknown>;
-export const TeamResourceSectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
-  `
-    fragment TeamResourceSection on TeamResourceSection {
-  __typename
-  sortOrder
-  id
-  createdAt
-  title
-  team {
-    id
-  }
-  creator {
-    id
-  }
-  updatedBy {
-    id
-  }
-  archivedAt
-  updatedAt
-}
-    `,
-  { fragmentName: "TeamResourceSection" }
-) as unknown as TypedDocumentString<TeamResourceSectionFragment, unknown>;
-export const TeamPinnedResourceFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
-  `
-    fragment TeamPinnedResource on TeamPinnedResource {
-  __typename
-  sortOrder
-  document {
-    id
-  }
-  entityExternalLink {
-    id
-  }
-  id
-  createdAt
-  section {
-    ...TeamResourceSection
-  }
-  team {
-    id
-  }
-  creator {
-    id
-  }
-  updatedBy {
-    id
-  }
-  archivedAt
-  updatedAt
-}
-    fragment TeamResourceSection on TeamResourceSection {
-  __typename
-  sortOrder
-  id
-  createdAt
-  title
-  team {
-    id
-  }
-  creator {
-    id
-  }
-  updatedBy {
-    id
-  }
-  archivedAt
-  updatedAt
-}`,
-  { fragmentName: "TeamPinnedResource" }
-) as unknown as TypedDocumentString<TeamPinnedResourceFragment, unknown>;
 export const DependencyPackageMetadataResultFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment DependencyPackageMetadataResult on DependencyPackageMetadataResult {
@@ -107539,6 +110341,96 @@ export const RoadmapToProjectPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumen
     `,
   { fragmentName: "RoadmapToProjectPayload" }
 ) as unknown as TypedDocumentString<RoadmapToProjectPayloadFragment, unknown>;
+export const TeamPinnedResourcePayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment TeamPinnedResourcePayload on TeamPinnedResourcePayload {
+  __typename
+  lastSyncId
+  teamPinnedResource {
+    ...TeamPinnedResource
+  }
+  success
+}
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}`,
+  { fragmentName: "TeamPinnedResourcePayload" }
+) as unknown as TypedDocumentString<TeamPinnedResourcePayloadFragment, unknown>;
+export const TeamResourceSectionPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment TeamResourceSectionPayload on TeamResourceSectionPayload {
+  __typename
+  lastSyncId
+  teamResourceSection {
+    ...TeamResourceSection
+  }
+  success
+}
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}`,
+  { fragmentName: "TeamResourceSectionPayload" }
+) as unknown as TypedDocumentString<TeamResourceSectionPayloadFragment, unknown>;
 export const TemplatePayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment TemplatePayload on TemplatePayload {
@@ -107725,6 +110617,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -107913,6 +110806,153 @@ export const WorkflowStatePayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentSt
     `,
   { fragmentName: "WorkflowStatePayload" }
 ) as unknown as TypedDocumentString<WorkflowStatePayloadFragment, unknown>;
+export const WorkspaceResourceSectionFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+    `,
+  { fragmentName: "WorkspaceResourceSection" }
+) as unknown as TypedDocumentString<WorkspaceResourceSectionFragment, unknown>;
+export const WorkspacePinnedResourceFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment WorkspacePinnedResource on WorkspacePinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...WorkspaceResourceSection
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}
+    fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}`,
+  { fragmentName: "WorkspacePinnedResource" }
+) as unknown as TypedDocumentString<WorkspacePinnedResourceFragment, unknown>;
+export const WorkspacePinnedResourcePayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment WorkspacePinnedResourcePayload on WorkspacePinnedResourcePayload {
+  __typename
+  lastSyncId
+  workspacePinnedResource {
+    ...WorkspacePinnedResource
+  }
+  success
+}
+    fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment WorkspacePinnedResource on WorkspacePinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...WorkspaceResourceSection
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}`,
+  { fragmentName: "WorkspacePinnedResourcePayload" }
+) as unknown as TypedDocumentString<WorkspacePinnedResourcePayloadFragment, unknown>;
+export const WorkspaceResourceSectionPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment WorkspaceResourceSectionPayload on WorkspaceResourceSectionPayload {
+  __typename
+  lastSyncId
+  workspaceResourceSection {
+    ...WorkspaceResourceSection
+  }
+  success
+}
+    fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}`,
+  { fragmentName: "WorkspaceResourceSectionPayload" }
+) as unknown as TypedDocumentString<WorkspaceResourceSectionPayloadFragment, unknown>;
 export const InitiativeFilterSuggestionPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment InitiativeFilterSuggestionPayload on InitiativeFilterSuggestionPayload {
@@ -110989,6 +114029,15 @@ export const IssueImportJqlCheckPayloadFragmentDoc = /*#__PURE__*/ new TypedDocu
     `,
   { fragmentName: "IssueImportJqlCheckPayload" }
 ) as unknown as TypedDocumentString<IssueImportJqlCheckPayloadFragment, unknown>;
+export const UsageCreditBalanceFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment UsageCreditBalance on UsageCreditBalance {
+  __typename
+  balanceUsd
+}
+    `,
+  { fragmentName: "UsageCreditBalance" }
+) as unknown as TypedDocumentString<UsageCreditBalanceFragment, unknown>;
 export const UserActorWebhookPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment UserActorWebhookPayload on UserActorWebhookPayload {
@@ -112943,9 +115992,15 @@ export const AdministrableTeamsDocument = /*#__PURE__*/ new TypedDocumentString(
   __typename
   cycleLockToActive
   cycleCalenderUrl
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   upcomingCycleCount
   autoArchivePeriod
   autoClosePeriod
+  resourceSections {
+    ...TeamResourceSection
+  }
   securitySettings
   integrationsSettings {
     id
@@ -113056,12 +116111,59 @@ fragment TeamConnection on TeamConnection {
     ...Team
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<AdministrableTeamsQuery, AdministrableTeamsQueryVariables>;
 export const AgentActivitiesDocument = /*#__PURE__*/ new TypedDocumentString(`
     query agentActivities($after: String, $before: String, $filter: AgentActivityFilter, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
@@ -114466,8 +117568,14 @@ export const AttachmentIssue_DocumentsDocument = /*#__PURE__*/ new TypedDocument
 }
     fragment Document on Document {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -114516,6 +117624,7 @@ export const AttachmentIssue_DocumentsDocument = /*#__PURE__*/ new TypedDocument
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -114526,12 +117635,59 @@ fragment DocumentConnection on DocumentConnection {
     ...Document
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<AttachmentIssue_DocumentsQuery, AttachmentIssue_DocumentsQueryVariables>;
 export const AttachmentIssue_FormerAttachmentsDocument = /*#__PURE__*/ new TypedDocumentString(`
     query attachmentIssue_formerAttachments($id: String!, $after: String, $before: String, $filter: AttachmentFilter, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
@@ -117026,6 +120182,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -117715,6 +120872,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -118002,6 +121160,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -118501,6 +121660,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -118788,6 +121948,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -119073,6 +122234,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -119443,6 +122605,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -120715,8 +123878,14 @@ export const DocumentDocument = /*#__PURE__*/ new TypedDocumentString(`
 }
     fragment Document on Document {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -120765,6 +123934,54 @@ export const DocumentDocument = /*#__PURE__*/ new TypedDocumentString(`
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
+}
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<DocumentQuery, DocumentQueryVariables>;
 export const Document_CommentsDocument = /*#__PURE__*/ new TypedDocumentString(`
     query document_comments($id: String!, $after: String, $before: String, $filter: CommentFilter, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
@@ -121112,8 +124329,14 @@ export const DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
 }
     fragment Document on Document {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -121162,6 +124385,7 @@ export const DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -121172,12 +124396,59 @@ fragment DocumentConnection on DocumentConnection {
     ...Document
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<DocumentsQuery, DocumentsQueryVariables>;
 export const EmailIntakeAddressDocument = /*#__PURE__*/ new TypedDocumentString(`
     query emailIntakeAddress($id: String!) {
@@ -123344,8 +126615,14 @@ export const Initiative_DocumentsDocument = /*#__PURE__*/ new TypedDocumentStrin
 }
     fragment Document on Document {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -123394,6 +126671,7 @@ export const Initiative_DocumentsDocument = /*#__PURE__*/ new TypedDocumentStrin
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -123404,12 +126682,59 @@ fragment DocumentConnection on DocumentConnection {
     ...Document
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<Initiative_DocumentsQuery, Initiative_DocumentsQueryVariables>;
 export const Initiative_HistoryDocument = /*#__PURE__*/ new TypedDocumentString(`
     query initiative_history($id: String!, $after: String, $before: String, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
@@ -125908,8 +129233,14 @@ export const Issue_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
 }
     fragment Document on Document {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -125958,6 +129289,7 @@ export const Issue_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -125968,12 +129300,59 @@ fragment DocumentConnection on DocumentConnection {
     ...Document
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<Issue_DocumentsQuery, Issue_DocumentsQueryVariables>;
 export const Issue_FormerAttachmentsDocument = /*#__PURE__*/ new TypedDocumentString(`
     query issue_formerAttachments($id: String!, $after: String, $before: String, $filter: AttachmentFilter, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
@@ -128869,8 +132248,14 @@ export const IssueVcsBranchSearch_DocumentsDocument = /*#__PURE__*/ new TypedDoc
 }
     fragment Document on Document {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -128919,6 +132304,7 @@ export const IssueVcsBranchSearch_DocumentsDocument = /*#__PURE__*/ new TypedDoc
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -128929,12 +132315,59 @@ fragment DocumentConnection on DocumentConnection {
     ...Document
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<
   IssueVcsBranchSearch_DocumentsQuery,
   IssueVcsBranchSearch_DocumentsQueryVariables
@@ -133643,9 +137076,15 @@ export const Organization_TeamsDocument = /*#__PURE__*/ new TypedDocumentString(
   __typename
   cycleLockToActive
   cycleCalenderUrl
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   upcomingCycleCount
   autoArchivePeriod
   autoClosePeriod
+  resourceSections {
+    ...TeamResourceSection
+  }
   securitySettings
   integrationsSettings {
     id
@@ -133756,12 +137195,59 @@ fragment TeamConnection on TeamConnection {
     ...Team
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<Organization_TeamsQuery, Organization_TeamsQueryVariables>;
 export const Organization_TemplatesDocument = /*#__PURE__*/ new TypedDocumentString(`
     query organization_templates($after: String, $before: String, $filter: NullableTemplateFilter, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
@@ -134566,8 +138052,14 @@ export const Project_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
 }
     fragment Document on Document {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -134616,6 +138108,7 @@ export const Project_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -134626,12 +138119,59 @@ fragment DocumentConnection on DocumentConnection {
     ...Document
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<Project_DocumentsQuery, Project_DocumentsQueryVariables>;
 export const Project_ExternalLinksDocument = /*#__PURE__*/ new TypedDocumentString(`
     query project_externalLinks($id: String!, $after: String, $before: String, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
@@ -135695,9 +139235,15 @@ export const Project_TeamsDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   cycleLockToActive
   cycleCalenderUrl
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   upcomingCycleCount
   autoArchivePeriod
   autoClosePeriod
+  resourceSections {
+    ...TeamResourceSection
+  }
   securitySettings
   integrationsSettings {
     id
@@ -135808,12 +139354,59 @@ fragment TeamConnection on TeamConnection {
     ...Team
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<Project_TeamsQuery, Project_TeamsQueryVariables>;
 export const ProjectFilterSuggestionDocument = /*#__PURE__*/ new TypedDocumentString(`
     query projectFilterSuggestion($prompt: String!, $teamId: String) {
@@ -137689,8 +141282,14 @@ export const Release_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
 }
     fragment Document on Document {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -137739,6 +141338,7 @@ export const Release_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -137749,12 +141349,59 @@ fragment DocumentConnection on DocumentConnection {
     ...Document
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<Release_DocumentsQuery, Release_DocumentsQueryVariables>;
 export const Release_HistoryDocument = /*#__PURE__*/ new TypedDocumentString(`
     query release_history($id: String!, $after: String, $before: String, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
@@ -138640,9 +142287,15 @@ export const ReleasePipeline_TeamsDocument = /*#__PURE__*/ new TypedDocumentStri
   __typename
   cycleLockToActive
   cycleCalenderUrl
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   upcomingCycleCount
   autoArchivePeriod
   autoClosePeriod
+  resourceSections {
+    ...TeamResourceSection
+  }
   securitySettings
   integrationsSettings {
     id
@@ -138753,12 +142406,59 @@ fragment TeamConnection on TeamConnection {
     ...Team
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<ReleasePipeline_TeamsQuery, ReleasePipeline_TeamsQueryVariables>;
 export const ReleasePipelineByAccessKeyDocument = /*#__PURE__*/ new TypedDocumentString(`
     query releasePipelineByAccessKey {
@@ -139650,8 +143350,14 @@ export const SearchDocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
 }
     fragment DocumentSearchResult on DocumentSearchResult {
   __typename
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   documentContentId
   url
+  cycle {
+    id
+  }
   parentDocument {
     id
   }
@@ -139700,6 +143406,7 @@ export const SearchDocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   generalAccess
   archivedAt
   updatedAt
+  isWorkspaceLevel
   metadata
 }
 fragment DocumentSearchPayload on DocumentSearchPayload {
@@ -139715,6 +143422,25 @@ fragment DocumentSearchPayload on DocumentSearchPayload {
     ...DocumentSearchResult
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment ArchiveResponse on ArchiveResponse {
   __typename
   archive
@@ -139728,6 +143454,34 @@ fragment PageInfo on PageInfo {
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<SearchDocumentsQuery, SearchDocumentsQueryVariables>;
 export const SearchDocuments_ArchivePayloadDocument = /*#__PURE__*/ new TypedDocumentString(`
     query searchDocuments_archivePayload($after: String, $before: String, $filter: DocumentFilter, $first: Int, $includeArchived: Boolean, $includeComments: Boolean, $last: Int, $orderBy: PaginationOrderBy, $teamId: String, $term: String!) {
@@ -140362,9 +144116,15 @@ export const TeamDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   cycleLockToActive
   cycleCalenderUrl
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   upcomingCycleCount
   autoArchivePeriod
   autoClosePeriod
+  resourceSections {
+    ...TeamResourceSection
+  }
   securitySettings
   integrationsSettings {
     id
@@ -140465,6 +144225,53 @@ export const TeamDocument = /*#__PURE__*/ new TypedDocumentString(`
   inviteHash
   issueOrderingNoPriorityFirst
   issueSortOrderDefaultToBottom
+}
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<TeamQuery, TeamQueryVariables>;
 export const Team_CyclesDocument = /*#__PURE__*/ new TypedDocumentString(`
     query team_cycles($id: String!, $after: String, $before: String, $filter: CycleFilter, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
@@ -141617,6 +145424,84 @@ fragment TeamMembership on TeamMembership {
   updatedAt
   owner
 }`) as unknown as TypedDocumentString<TeamMembershipsQuery, TeamMembershipsQueryVariables>;
+export const TeamPinnedResourcesDocument = /*#__PURE__*/ new TypedDocumentString(`
+    query teamPinnedResources($teamId: String!) {
+  teamPinnedResources(teamId: $teamId) {
+    ...TeamPinnedResource
+  }
+}
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}`) as unknown as TypedDocumentString<TeamPinnedResourcesQuery, TeamPinnedResourcesQueryVariables>;
+export const TeamResourceSectionsDocument = /*#__PURE__*/ new TypedDocumentString(`
+    query teamResourceSections($teamId: String!) {
+  teamResourceSections(teamId: $teamId) {
+    ...TeamResourceSection
+  }
+}
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}`) as unknown as TypedDocumentString<TeamResourceSectionsQuery, TeamResourceSectionsQueryVariables>;
 export const TeamsDocument = /*#__PURE__*/ new TypedDocumentString(`
     query teams($after: String, $before: String, $filter: TeamFilter, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
   teams(
@@ -141635,9 +145520,15 @@ export const TeamsDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   cycleLockToActive
   cycleCalenderUrl
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   upcomingCycleCount
   autoArchivePeriod
   autoClosePeriod
+  resourceSections {
+    ...TeamResourceSection
+  }
   securitySettings
   integrationsSettings {
     id
@@ -141748,12 +145639,59 @@ fragment TeamConnection on TeamConnection {
     ...Team
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<TeamsQuery, TeamsQueryVariables>;
 export const TemplateDocument = /*#__PURE__*/ new TypedDocumentString(`
     query template($id: String!) {
@@ -143097,9 +147035,15 @@ export const User_TeamsDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   cycleLockToActive
   cycleCalenderUrl
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   upcomingCycleCount
   autoArchivePeriod
   autoClosePeriod
+  resourceSections {
+    ...TeamResourceSection
+  }
   securitySettings
   integrationsSettings {
     id
@@ -143210,12 +147154,59 @@ fragment TeamConnection on TeamConnection {
     ...Team
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<User_TeamsQuery, User_TeamsQueryVariables>;
 export const UserSessionsDocument = /*#__PURE__*/ new TypedDocumentString(`
     query userSessions($id: String!) {
@@ -144377,6 +148368,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -144659,6 +148651,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -145843,9 +149836,15 @@ export const Viewer_TeamsDocument = /*#__PURE__*/ new TypedDocumentString(`
   __typename
   cycleLockToActive
   cycleCalenderUrl
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   upcomingCycleCount
   autoArchivePeriod
   autoClosePeriod
+  resourceSections {
+    ...TeamResourceSection
+  }
   securitySettings
   integrationsSettings {
     id
@@ -145956,12 +149955,59 @@ fragment TeamConnection on TeamConnection {
     ...Team
   }
 }
+fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
 fragment PageInfo on PageInfo {
   __typename
   endCursor
   startCursor
   hasPreviousPage
   hasNextPage
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
 }`) as unknown as TypedDocumentString<Viewer_TeamsQuery, Viewer_TeamsQueryVariables>;
 export const WebhookDocument = /*#__PURE__*/ new TypedDocumentString(`
     query webhook($id: String!) {
@@ -146393,6 +150439,75 @@ fragment PageInfo on PageInfo {
   hasPreviousPage
   hasNextPage
 }`) as unknown as TypedDocumentString<WorkflowStatesQuery, WorkflowStatesQueryVariables>;
+export const WorkspacePinnedResourcesDocument = /*#__PURE__*/ new TypedDocumentString(`
+    query workspacePinnedResources {
+  workspacePinnedResources {
+    ...WorkspacePinnedResource
+  }
+}
+    fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment WorkspacePinnedResource on WorkspacePinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...WorkspaceResourceSection
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}`) as unknown as TypedDocumentString<WorkspacePinnedResourcesQuery, WorkspacePinnedResourcesQueryVariables>;
+export const WorkspaceResourceSectionsDocument = /*#__PURE__*/ new TypedDocumentString(`
+    query workspaceResourceSections {
+  workspaceResourceSections {
+    ...WorkspaceResourceSection
+  }
+}
+    fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}`) as unknown as TypedDocumentString<WorkspaceResourceSectionsQuery, WorkspaceResourceSectionsQueryVariables>;
 export const CreateAgentActivityDocument = /*#__PURE__*/ new TypedDocumentString(`
     mutation createAgentActivity($input: AgentActivityCreateInput!) {
   agentActivityCreate(input: $input) {
@@ -146622,13 +150737,14 @@ export const AttachmentLinkGitHubIssueDocument = /*#__PURE__*/ new TypedDocument
   success
 }`) as unknown as TypedDocumentString<AttachmentLinkGitHubIssueMutation, AttachmentLinkGitHubIssueMutationVariables>;
 export const AttachmentLinkGitHubPrDocument = /*#__PURE__*/ new TypedDocumentString(`
-    mutation attachmentLinkGitHubPR($createAsUser: String, $displayIconUrl: String, $id: String, $issueId: String!, $linkKind: GitLinkKind, $title: String, $url: String!) {
+    mutation attachmentLinkGitHubPR($createAsUser: String, $displayIconUrl: String, $id: String, $issueId: String!, $linkKind: GitLinkKind, $skipLinkback: Boolean, $title: String, $url: String!) {
   attachmentLinkGitHubPR(
     createAsUser: $createAsUser
     displayIconUrl: $displayIconUrl
     id: $id
     issueId: $issueId
     linkKind: $linkKind
+    skipLinkback: $skipLinkback
     title: $title
     url: $url
   ) {
@@ -146644,7 +150760,7 @@ export const AttachmentLinkGitHubPrDocument = /*#__PURE__*/ new TypedDocumentStr
   success
 }`) as unknown as TypedDocumentString<AttachmentLinkGitHubPrMutation, AttachmentLinkGitHubPrMutationVariables>;
 export const AttachmentLinkGitLabMrDocument = /*#__PURE__*/ new TypedDocumentString(`
-    mutation attachmentLinkGitLabMR($createAsUser: String, $displayIconUrl: String, $id: String, $issueId: String!, $number: Float!, $projectPathWithNamespace: String!, $title: String, $url: String!) {
+    mutation attachmentLinkGitLabMR($createAsUser: String, $displayIconUrl: String, $id: String, $issueId: String!, $number: Float!, $projectPathWithNamespace: String!, $skipLinkback: Boolean, $title: String, $url: String!) {
   attachmentLinkGitLabMR(
     createAsUser: $createAsUser
     displayIconUrl: $displayIconUrl
@@ -146652,6 +150768,7 @@ export const AttachmentLinkGitLabMrDocument = /*#__PURE__*/ new TypedDocumentStr
     issueId: $issueId
     number: $number
     projectPathWithNamespace: $projectPathWithNamespace
+    skipLinkback: $skipLinkback
     title: $title
     url: $url
   ) {
@@ -146754,12 +150871,13 @@ export const AttachmentLinkSlackDocument = /*#__PURE__*/ new TypedDocumentString
   success
 }`) as unknown as TypedDocumentString<AttachmentLinkSlackMutation, AttachmentLinkSlackMutationVariables>;
 export const AttachmentLinkUrlDocument = /*#__PURE__*/ new TypedDocumentString(`
-    mutation attachmentLinkURL($createAsUser: String, $displayIconUrl: String, $id: String, $issueId: String!, $title: String, $url: String!) {
+    mutation attachmentLinkURL($createAsUser: String, $displayIconUrl: String, $id: String, $issueId: String!, $skipLinkback: Boolean, $title: String, $url: String!) {
   attachmentLinkURL(
     createAsUser: $createAsUser
     displayIconUrl: $displayIconUrl
     id: $id
     issueId: $issueId
+    skipLinkback: $skipLinkback
     title: $title
     url: $url
   ) {
@@ -162029,6 +166147,218 @@ export const UpdateTeamMembershipDocument = /*#__PURE__*/ new TypedDocumentStrin
   }
   success
 }`) as unknown as TypedDocumentString<UpdateTeamMembershipMutation, UpdateTeamMembershipMutationVariables>;
+export const CreateTeamPinnedResourceDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation createTeamPinnedResource($input: TeamPinnedResourceCreateInput!) {
+  teamPinnedResourceCreate(input: $input) {
+    ...TeamPinnedResourcePayload
+  }
+}
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}
+fragment TeamPinnedResourcePayload on TeamPinnedResourcePayload {
+  __typename
+  lastSyncId
+  teamPinnedResource {
+    ...TeamPinnedResource
+  }
+  success
+}`) as unknown as TypedDocumentString<CreateTeamPinnedResourceMutation, CreateTeamPinnedResourceMutationVariables>;
+export const DeleteTeamPinnedResourceDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation deleteTeamPinnedResource($id: String!) {
+  teamPinnedResourceDelete(id: $id) {
+    ...DeletePayload
+  }
+}
+    fragment DeletePayload on DeletePayload {
+  __typename
+  lastSyncId
+  entityId
+  success
+}`) as unknown as TypedDocumentString<DeleteTeamPinnedResourceMutation, DeleteTeamPinnedResourceMutationVariables>;
+export const UpdateTeamPinnedResourceDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation updateTeamPinnedResource($id: String!, $input: TeamPinnedResourceUpdateInput!) {
+  teamPinnedResourceUpdate(id: $id, input: $input) {
+    ...TeamPinnedResourcePayload
+  }
+}
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamPinnedResource on TeamPinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...TeamResourceSection
+  }
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}
+fragment TeamPinnedResourcePayload on TeamPinnedResourcePayload {
+  __typename
+  lastSyncId
+  teamPinnedResource {
+    ...TeamPinnedResource
+  }
+  success
+}`) as unknown as TypedDocumentString<UpdateTeamPinnedResourceMutation, UpdateTeamPinnedResourceMutationVariables>;
+export const CreateTeamResourceSectionDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation createTeamResourceSection($input: TeamResourceSectionCreateInput!) {
+  teamResourceSectionCreate(input: $input) {
+    ...TeamResourceSectionPayload
+  }
+}
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamResourceSectionPayload on TeamResourceSectionPayload {
+  __typename
+  lastSyncId
+  teamResourceSection {
+    ...TeamResourceSection
+  }
+  success
+}`) as unknown as TypedDocumentString<CreateTeamResourceSectionMutation, CreateTeamResourceSectionMutationVariables>;
+export const DeleteTeamResourceSectionDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation deleteTeamResourceSection($id: String!) {
+  teamResourceSectionDelete(id: $id) {
+    ...DeletePayload
+  }
+}
+    fragment DeletePayload on DeletePayload {
+  __typename
+  lastSyncId
+  entityId
+  success
+}`) as unknown as TypedDocumentString<DeleteTeamResourceSectionMutation, DeleteTeamResourceSectionMutationVariables>;
+export const UpdateTeamResourceSectionDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation updateTeamResourceSection($id: String!, $input: TeamResourceSectionUpdateInput!) {
+  teamResourceSectionUpdate(id: $id, input: $input) {
+    ...TeamResourceSectionPayload
+  }
+}
+    fragment TeamResourceSection on TeamResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  team {
+    id
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment TeamResourceSectionPayload on TeamResourceSectionPayload {
+  __typename
+  lastSyncId
+  teamResourceSection {
+    ...TeamResourceSection
+  }
+  success
+}`) as unknown as TypedDocumentString<UpdateTeamResourceSectionMutation, UpdateTeamResourceSectionMutationVariables>;
 export const UnarchiveTeamDocument = /*#__PURE__*/ new TypedDocumentString(`
     mutation unarchiveTeam($id: String!) {
   teamUnarchive(id: $id) {
@@ -162507,6 +166837,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -162819,6 +167150,7 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showSupervisedIssues
   showTeamInitiatives
   automationShowTemplates
+  reviewFieldAutopilot
   fieldSla
   fieldSentryIssues
   fieldUserPresence
@@ -163070,3 +167402,215 @@ export const UpdateWorkflowStateDocument = /*#__PURE__*/ new TypedDocumentString
   }
   success
 }`) as unknown as TypedDocumentString<UpdateWorkflowStateMutation, UpdateWorkflowStateMutationVariables>;
+export const CreateWorkspacePinnedResourceDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation createWorkspacePinnedResource($input: WorkspacePinnedResourceCreateInput!) {
+  workspacePinnedResourceCreate(input: $input) {
+    ...WorkspacePinnedResourcePayload
+  }
+}
+    fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment WorkspacePinnedResource on WorkspacePinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...WorkspaceResourceSection
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}
+fragment WorkspacePinnedResourcePayload on WorkspacePinnedResourcePayload {
+  __typename
+  lastSyncId
+  workspacePinnedResource {
+    ...WorkspacePinnedResource
+  }
+  success
+}`) as unknown as TypedDocumentString<
+  CreateWorkspacePinnedResourceMutation,
+  CreateWorkspacePinnedResourceMutationVariables
+>;
+export const DeleteWorkspacePinnedResourceDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation deleteWorkspacePinnedResource($id: String!) {
+  workspacePinnedResourceDelete(id: $id) {
+    ...DeletePayload
+  }
+}
+    fragment DeletePayload on DeletePayload {
+  __typename
+  lastSyncId
+  entityId
+  success
+}`) as unknown as TypedDocumentString<
+  DeleteWorkspacePinnedResourceMutation,
+  DeleteWorkspacePinnedResourceMutationVariables
+>;
+export const UpdateWorkspacePinnedResourceDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation updateWorkspacePinnedResource($id: String!, $input: WorkspacePinnedResourceUpdateInput!) {
+  workspacePinnedResourceUpdate(id: $id, input: $input) {
+    ...WorkspacePinnedResourcePayload
+  }
+}
+    fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment WorkspacePinnedResource on WorkspacePinnedResource {
+  __typename
+  sortOrder
+  cardSortOrder
+  document {
+    id
+  }
+  entityExternalLink {
+    id
+  }
+  id
+  createdAt
+  section {
+    ...WorkspaceResourceSection
+  }
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  showAsCard
+}
+fragment WorkspacePinnedResourcePayload on WorkspacePinnedResourcePayload {
+  __typename
+  lastSyncId
+  workspacePinnedResource {
+    ...WorkspacePinnedResource
+  }
+  success
+}`) as unknown as TypedDocumentString<
+  UpdateWorkspacePinnedResourceMutation,
+  UpdateWorkspacePinnedResourceMutationVariables
+>;
+export const CreateWorkspaceResourceSectionDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation createWorkspaceResourceSection($input: WorkspaceResourceSectionCreateInput!) {
+  workspaceResourceSectionCreate(input: $input) {
+    ...WorkspaceResourceSectionPayload
+  }
+}
+    fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment WorkspaceResourceSectionPayload on WorkspaceResourceSectionPayload {
+  __typename
+  lastSyncId
+  workspaceResourceSection {
+    ...WorkspaceResourceSection
+  }
+  success
+}`) as unknown as TypedDocumentString<
+  CreateWorkspaceResourceSectionMutation,
+  CreateWorkspaceResourceSectionMutationVariables
+>;
+export const DeleteWorkspaceResourceSectionDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation deleteWorkspaceResourceSection($id: String!) {
+  workspaceResourceSectionDelete(id: $id) {
+    ...DeletePayload
+  }
+}
+    fragment DeletePayload on DeletePayload {
+  __typename
+  lastSyncId
+  entityId
+  success
+}`) as unknown as TypedDocumentString<
+  DeleteWorkspaceResourceSectionMutation,
+  DeleteWorkspaceResourceSectionMutationVariables
+>;
+export const UpdateWorkspaceResourceSectionDocument = /*#__PURE__*/ new TypedDocumentString(`
+    mutation updateWorkspaceResourceSection($id: String!, $input: WorkspaceResourceSectionUpdateInput!) {
+  workspaceResourceSectionUpdate(id: $id, input: $input) {
+    ...WorkspaceResourceSectionPayload
+  }
+}
+    fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  sortOrder
+  id
+  createdAt
+  title
+  creator {
+    id
+  }
+  updatedBy {
+    id
+  }
+  archivedAt
+  updatedAt
+  isDefault
+}
+fragment WorkspaceResourceSectionPayload on WorkspaceResourceSectionPayload {
+  __typename
+  lastSyncId
+  workspaceResourceSection {
+    ...WorkspaceResourceSection
+  }
+  success
+}`) as unknown as TypedDocumentString<
+  UpdateWorkspaceResourceSectionMutation,
+  UpdateWorkspaceResourceSectionMutationVariables
+>;

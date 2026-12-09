@@ -458,10 +458,18 @@ fragment ProjectRelation on ProjectRelation {
 # Access depends on both its location and any document sharing restrictions.
 fragment Document on Document {
   __typename
+  # References to team homes where the document is pinned.
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   # The UUID of the document’s separate content record. Use this ID for document-content history or comments attached to the content, rather than the document’s own UUID. Null if no content record exists.
   documentContentId
   # The canonical url for the document.
   url
+  # The cycle that the document is associated with. Null if the document belongs to a different parent entity type.
+  cycle {
+    id
+  }
   # The document this page (sub-document) is nested under. Null for a top-level document.
   parentDocument {
     id
@@ -536,16 +544,26 @@ fragment Document on Document {
   archivedAt
   # When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
   updatedAt
+  # Whether the document is at the workspace level, outside any team, project, or other parent entity. A page under a workspace document is at the workspace level too.
+  isWorkspaceLevel
 }
 
 # A document returned by search, with the same fields as Document plus search metadata. The meaning of
 # metadata.score depends on the query’s ordering.
 fragment DocumentSearchResult on DocumentSearchResult {
   __typename
+  # References to team homes where the document is pinned.
+  teamPinnedResources {
+    ...TeamPinnedResource
+  }
   # The UUID of the document’s separate content record. Use this ID for document-content history or comments attached to the content, rather than the document’s own UUID. Null if no content record exists.
   documentContentId
   # The canonical url for the document.
   url
+  # The cycle that the document is associated with. Null if the document belongs to a different parent entity type.
+  cycle {
+    id
+  }
   # The document this page (sub-document) is nested under. Null for a top-level document.
   parentDocument {
     id
@@ -620,6 +638,8 @@ fragment DocumentSearchResult on DocumentSearchResult {
   archivedAt
   # When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
   updatedAt
+  # Whether the document is at the workspace level, outside any team, project, or other parent entity. A page under a workspace document is at the workspace level too.
+  isWorkspaceLevel
   # score reflects relevance by default, or can contain timestamp milliseconds when orderBy selects createdAt or updatedAt. Compare scores only within the same query and ordering. context is an empty object retained for compatibility.
   metadata
 }
@@ -889,12 +909,20 @@ fragment Team on Team {
   cycleLockToActive
   # Calendar feed URL (iCal) for cycles.
   cycleCalenderUrl
+  # Documents and external links pinned to the team home, optionally grouped under sections.
+  pinnedResources {
+    ...TeamPinnedResource
+  }
   # How many upcoming cycles to create.
   upcomingCycleCount
   # Months after which closed issues are automatically archived: 1, 3, 6, 9, or 12.
   autoArchivePeriod
   # Period after which issues are automatically closed in months. Null/undefined means disabled.
   autoClosePeriod
+  # Sections shown on the team home that group pinned resources.
+  resourceSections {
+    ...TeamResourceSection
+  }
   # Security settings for the team, including role-based restrictions for issue sharing, label management, member management, template management, and agent skills.
   securitySettings
   # Settings for all integrations associated with that team.
@@ -2744,6 +2772,23 @@ fragment UserNotificationSubscription on UserNotificationSubscription {
   active
 }
 
+# A page of AI spend rows and totals for the filtered period.
+fragment UsageSpendConnection on UsageSpendConnection {
+  __typename
+  # Cursors and availability of pages before and after this one.
+  pageInfo {
+    ...PageInfo
+  }
+  # Distinct usage sessions with spend in the filtered period before pagination. Not the sum of row counts, because a session can appear in several rows.
+  totalSessionCount
+  # The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction.
+  nodes {
+    ...UsageSpendRow
+  }
+  # Total billed spend in the requested period after filters are applied, in USD, before pagination.
+  totalAmountUsd
+}
+
 # A page of document search results. Read nodes for the matched documents and pageInfo to continue
 # paging. totalCount is the size of the limited candidate set, not an exact workspace-wide match
 # count.
@@ -3704,6 +3749,36 @@ fragment UsageAlertConnection on UsageAlertConnection {
   # The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction.
   nodes {
     ...UsageAlert
+  }
+}
+
+# A page of results. Read `nodes` for the resources, or `edges` if you also need a cursor for each
+# result. Use `pageInfo` to fetch further pages; a connection may contain fewer results than the
+# requested page size.
+fragment UsageCreditGrantConnection on UsageCreditGrantConnection {
+  __typename
+  # Cursors and availability of pages before and after this one.
+  pageInfo {
+    ...PageInfo
+  }
+  # The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction.
+  nodes {
+    ...UsageCreditGrant
+  }
+}
+
+# A page of results. Read `nodes` for the resources, or `edges` if you also need a cursor for each
+# result. Use `pageInfo` to fetch further pages; a connection may contain fewer results than the
+# requested page size.
+fragment UsageSessionSpendConnection on UsageSessionSpendConnection {
+  __typename
+  # Cursors and availability of pages before and after this one.
+  pageInfo {
+    ...PageInfo
+  }
+  # The resources on this page, in the same order as `edges`. Empty when no results match or no more results remain in the requested direction.
+  nodes {
+    ...UsageSessionSpend
   }
 }
 
@@ -4798,7 +4873,7 @@ fragment CustomerNeed on CustomerNeed {
   }
   # Manually supplied feedback in Markdown. Null if no body was set; content also includes feedback extracted from the source attachment.
   body
-  # The URL of the source attachment linked to this need, if any. Returns the URL from either the issue attachment or project attachment. Null if the need has no attached source.
+  # The URL of the source attachment linked to this need, if any. Prefers the request-owned source, otherwise returns the issue or project attachment URL. Null if the need has no attached source.
   url
   # The customer organization this need belongs to. Null if the need has not yet been associated with a customer.
   customer {
@@ -5534,6 +5609,36 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   # When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
   updatedAt
+  # Whether this is the default section of the team home. A team home has at most one default section, and the server owns it.
+  isDefault
+}
+
+# A titled section on the workspace home that groups pinned resources (documents and external links).
+# Sections only organize the workspace home and do not change where resources live.
+fragment WorkspaceResourceSection on WorkspaceResourceSection {
+  __typename
+  # Sort order of this section among other sections on the workspace home.
+  sortOrder
+  # The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations.
+  id
+  # The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
+  createdAt
+  # The section title shown on the workspace home.
+  title
+  # The user who created the section. Null if the creator was deleted.
+  creator {
+    id
+  }
+  # The user who last updated the section. Null if the user was deleted.
+  updatedBy {
+    id
+  }
+  # When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true.
+  archivedAt
+  # When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
+  updatedAt
+  # Whether this is the default section of the workspace home. A workspace home has at most one default section, and the server owns it.
+  isDefault
 }
 
 # A tool call or other action reported by the agent. action names the work and parameter describes its
@@ -5568,6 +5673,54 @@ fragment UsageAlert on UsageAlert {
   archivedAt
   # When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
   updatedAt
+}
+
+# A usage session and its billed spend in the requested period. Multiple usage sessions can refer to
+# the same coding session.
+fragment UsageSessionSpend on UsageSessionSpend {
+  __typename
+  # Billed spend for this usage session in the requested period, in USD, regardless of whether it is covered by credit.
+  amountUsd
+  # The Loop ID, for Loop runs.
+  loopId
+  # The Loop. Null when absent, deleted or inaccessible to the caller.
+  loop {
+    ...WorkflowDefinition
+  }
+  # The coding session ID, for Linear Code sessions.
+  agentSessionId
+  # The coding session. Null when absent, deleted or inaccessible to the caller.
+  agentSession {
+    id
+  }
+  # The feature the session's spend was billed to.
+  feature
+  # The issue a coding session worked on.
+  issueId
+  # The issue. Null when absent, deleted or inaccessible to the caller.
+  issue {
+    id
+  }
+  # The team the session's spend is attributed to. Null for spend with no team.
+  teamId
+  # The team. Null when absent, deleted or inaccessible to the caller.
+  team {
+    id
+  }
+  # The usage session ID.
+  id
+  # The user who started the session. Null for Loop runs and workspace spend, such as triage autopilot.
+  userId
+  # The user. Null when absent, deleted or inaccessible to the caller.
+  user {
+    id
+  }
+  # Total billed spend for this usage session, including outside the requested period, in USD.
+  totalAmountUsd
+  # When the session last had billed activity. Can be after the period end.
+  lastActivityAt
+  # When the session started. Can be before the period start.
+  startedAt
 }
 
 # A user’s preferences for notifications and the Linear app within a workspace. Channel preferences
@@ -6381,6 +6534,23 @@ fragment EmailIntakeAddress on EmailIntakeAddress {
   reopenOnReply
 }
 
+# An amount of AI credit added to the workspace.
+fragment UsageCreditGrant on UsageCreditGrant {
+  __typename
+  # Features this grant can pay for. Empty means any AI feature.
+  features
+  # The amount of the grant not yet spent, in USD.
+  remainingAmountUsd
+  # The amount the grant started with, in USD.
+  initialAmountUsd
+  # The unique identifier of the grant.
+  id
+  # When the grant became available.
+  startsAt
+  # When the grant expires. Any amount still remaining is lost.
+  expiresAt
+}
+
 # An audit event identifier and its meaning.
 fragment AuditEntryType on AuditEntryType {
   __typename
@@ -6998,6 +7168,39 @@ fragment BaseWebhookPayload on BaseWebhookPayload {
   createdAt
   # Unix timestamp in milliseconds when the webhook was sent.
   webhookTimestamp
+}
+
+# Billed AI spend in one time bucket and attribution group.
+fragment UsageSpendRow on UsageSpendRow {
+  __typename
+  # Billed spend in this bucket and group, in USD, regardless of whether it is covered by credit.
+  amountUsd
+  # Distinct usage sessions with spend in this bucket and group.
+  sessionCount
+  # End of the time bucket, exclusive, clipped to the requested period end.
+  endsAt
+  # Start of the time bucket, clipped to the requested period start.
+  startsAt
+  # The Loop ID, when grouped by source and spend came from a Loop run.
+  loopId
+  # The Loop. Null when absent, deleted or inaccessible to the caller.
+  loop {
+    ...WorkflowDefinition
+  }
+  # The feature, when grouped by feature.
+  feature
+  # The team ID, when grouped by team. Null for spend with no team.
+  teamId
+  # The team. Null when absent, deleted or inaccessible to the caller.
+  team {
+    id
+  }
+  # The user ID, when grouped by source and a user started the spend.
+  userId
+  # The user. Null when absent, deleted or inaccessible to the caller.
+  user {
+    id
+  }
 }
 
 # Certain properties of a comment.
@@ -7812,6 +8015,8 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   showTeamInitiatives
   # Whether to show templates above the workspace loops list.
   automationShowTemplates
+  # Whether to show the Autopilot indicator on review list items. It does not turn Autopilot on or off. Null if the preference is unset.
+  reviewFieldAutopilot
   # Whether to show the SLA field.
   fieldSla
   # Whether to show the Sentry issues field.
@@ -10257,6 +10462,8 @@ fragment TeamPinnedResource on TeamPinnedResource {
   __typename
   # Sort order of this pin among pins with the same team and section (including pins without a section).
   sortOrder
+  # Sort order of this pin among the key documents of its home. Null orders the card by its sortOrder.
+  cardSortOrder
   # The pinned document, when the pin targets a document.
   document {
     id
@@ -10289,6 +10496,48 @@ fragment TeamPinnedResource on TeamPinnedResource {
   archivedAt
   # When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
   updatedAt
+  # Whether the pin shows as a card under the home's key documents instead of a row. Only document pins can be cards.
+  showAsCard
+}
+
+# References a workspace-level document or external link pinned to the workspace home. Pinning does
+# not move the underlying resource.
+fragment WorkspacePinnedResource on WorkspacePinnedResource {
+  __typename
+  # Sort order of this pin among pins in the same section (or among pins without a section).
+  sortOrder
+  # Sort order of this pin among the key documents of its home. Null orders the card by its sortOrder.
+  cardSortOrder
+  # The pinned document, when the pin targets a document.
+  document {
+    id
+  }
+  # The pinned external link, when the pin targets a link.
+  entityExternalLink {
+    id
+  }
+  # The resource's unique UUID. This stays unchanged when the resource is renamed or moved; use it for stored references and mutations.
+  id
+  # The resource’s recorded creation time, in UTC. Imports may preserve an earlier creation time.
+  createdAt
+  # The section this pin is grouped under on the workspace home. Null if the pin is not in a section.
+  section {
+    ...WorkspaceResourceSection
+  }
+  # The user who created the pin. Null if the user was deleted.
+  creator {
+    id
+  }
+  # The user who last updated the pin. Null if the user was deleted.
+  updatedBy {
+    id
+  }
+  # When the resource was archived, in UTC. Null while active, including after unarchiving. Archived resources still exist but are normally excluded from lists unless `includeArchived` is true.
+  archivedAt
+  # When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
+  updatedAt
+  # Whether the pin shows as a card under the home's key documents instead of a row. Only document pins can be cards.
+  showAsCard
 }
 
 # Registry metadata for one dependency package version.
@@ -11404,6 +11653,32 @@ fragment RoadmapToProjectPayload on RoadmapToProjectPayload {
   success
 }
 
+# The result of a team pinned resource mutation.
+fragment TeamPinnedResourcePayload on TeamPinnedResourcePayload {
+  __typename
+  # Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  lastSyncId
+  # The pin that was created or updated.
+  teamPinnedResource {
+    ...TeamPinnedResource
+  }
+  # Whether the operation succeeded.
+  success
+}
+
+# The result of a team resource section mutation.
+fragment TeamResourceSectionPayload on TeamResourceSectionPayload {
+  __typename
+  # Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  lastSyncId
+  # The section that was created or updated.
+  teamResourceSection {
+    ...TeamResourceSection
+  }
+  # Whether the operation succeeded.
+  success
+}
+
 # The result of a template mutation.
 fragment TemplatePayload on TemplatePayload {
   __typename
@@ -11491,6 +11766,32 @@ fragment WorkflowStatePayload on WorkflowStatePayload {
     id
   }
   # Whether the operation was successful.
+  success
+}
+
+# The result of a workspace pinned resource mutation.
+fragment WorkspacePinnedResourcePayload on WorkspacePinnedResourcePayload {
+  __typename
+  # Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  lastSyncId
+  # The pin that was created or updated.
+  workspacePinnedResource {
+    ...WorkspacePinnedResource
+  }
+  # Whether the operation succeeded.
+  success
+}
+
+# The result of a workspace resource section mutation.
+fragment WorkspaceResourceSectionPayload on WorkspaceResourceSectionPayload {
+  __typename
+  # Synchronization cursor used by Linear clients. External integrations can ignore this field.
+  lastSyncId
+  # The section that was created or updated.
+  workspaceResourceSection {
+    ...WorkspaceResourceSection
+  }
+  # Whether the operation succeeded.
   success
 }
 
@@ -12333,6 +12634,13 @@ fragment UserSettingsTheme on UserSettingsTheme {
   }
   # The theme preset.
   preset
+}
+
+# The workspace's AI credit balance.
+fragment UsageCreditBalance on UsageCreditBalance {
+  __typename
+  # Credit that any AI feature can use, minus usage billed when no credit was left, in USD. Negative when the workspace owes more than it has. Does not include credit limited to specific features; those grants appear in grants with a non-empty features list. Usage from the last minute or two may not be included yet.
+  balanceUsd
 }
 
 # The workspace’s welcome notification configuration. When enabled, new members see the custom
@@ -18984,7 +19292,7 @@ query searchDocuments(
   $includeComments: Boolean
   # The maximum number of results to return, ending before `before` if supplied. Between 1 and 250. Cannot be combined with `first` or `after`.
   $last: Int
-  # Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+  # Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
   $orderBy: PaginationOrderBy
   # UUID of a team to restrict results to. Omit or pass null to search all accessible teams.
   $teamId: String
@@ -19023,7 +19331,7 @@ query searchDocuments_archivePayload(
   $includeComments: Boolean
   # The maximum number of results to return, ending before `before` if supplied. Between 1 and 250. Cannot be combined with `first` or `after`.
   $last: Int
-  # Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+  # Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
   $orderBy: PaginationOrderBy
   # UUID of a team to restrict results to. Omit or pass null to search all accessible teams.
   $teamId: String
@@ -19066,7 +19374,7 @@ query searchIssues(
   $includeComments: Boolean
   # The maximum number of results to return, ending before `before` if supplied. Between 1 and 250. Cannot be combined with `first` or `after`.
   $last: Int
-  # Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+  # Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
   $orderBy: PaginationOrderBy
   # UUID of a team to restrict results to. Omit or pass null to search all accessible teams.
   $teamId: String
@@ -19105,7 +19413,7 @@ query searchIssues_archivePayload(
   $includeComments: Boolean
   # The maximum number of results to return, ending before `before` if supplied. Between 1 and 250. Cannot be combined with `first` or `after`.
   $last: Int
-  # Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+  # Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
   $orderBy: PaginationOrderBy
   # UUID of a team to restrict results to. Omit or pass null to search all accessible teams.
   $teamId: String
@@ -19145,7 +19453,7 @@ query searchProjects(
   $includeComments: Boolean
   # The maximum number of results to return, ending before `before` if supplied. Between 1 and 250. Cannot be combined with `first` or `after`.
   $last: Int
-  # Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+  # Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
   $orderBy: PaginationOrderBy
   # UUID of a team to restrict results to. Omit or pass null to search all accessible teams.
   $teamId: String
@@ -19181,7 +19489,7 @@ query searchProjects_archivePayload(
   $includeComments: Boolean
   # The maximum number of results to return, ending before `before` if supplied. Between 1 and 250. Cannot be combined with `first` or `after`.
   $last: Int
-  # Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.
+  # Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.
   $orderBy: PaginationOrderBy
   # UUID of a team to restrict results to. Omit or pass null to search all accessible teams.
   $teamId: String
@@ -19700,6 +20008,24 @@ query teamMemberships(
     orderBy: $orderBy
   ) {
     ...TeamMembershipConnection
+  }
+}
+# Returns the resources pinned on a team home.
+query teamPinnedResources(
+  # The team whose pinned team home resources to retrieve.
+  $teamId: String!
+) {
+  teamPinnedResources(teamId: $teamId) {
+    ...TeamPinnedResource
+  }
+}
+# Returns the sections shown on a team home.
+query teamResourceSections(
+  # The team whose team home sections to retrieve.
+  $teamId: String!
+) {
+  teamResourceSections(teamId: $teamId) {
+    ...TeamResourceSection
   }
 }
 # All teams whose issues the user can access. This includes public teams and private teams the user is
@@ -20846,6 +21172,18 @@ query workflowStates(
     ...WorkflowStateConnection
   }
 }
+# Returns the resources pinned on the workspace home.
+query workspacePinnedResources {
+  workspacePinnedResources {
+    ...WorkspacePinnedResource
+  }
+}
+# Returns the sections shown on the workspace home.
+query workspaceResourceSections {
+  workspaceResourceSections {
+    ...WorkspaceResourceSection
+  }
+}
 # Publishes an activity to your agent’s session and updates its lifecycle. Thoughts and actions report
 # ongoing work; a response completes the turn unless it has the continue signal, an elicitation waits
 # for user input, and an error records a failed turn. The session must be unarchived and owned by the
@@ -21074,6 +21412,8 @@ mutation attachmentLinkGitHubPR(
   $issueId: String!
   # The kind of link between the issue and the pull request.
   $linkKind: GitLinkKind
+  # Whether to skip the linkback comment that Linear posts on the pull request or merge request for this link. Applies only to GitHub pull request and GitLab merge request links. Defaults to false.
+  $skipLinkback: Boolean
   # The title to use for the attachment.
   $title: String
   # The URL of the GitHub pull request to link.
@@ -21085,6 +21425,7 @@ mutation attachmentLinkGitHubPR(
     id: $id
     issueId: $issueId
     linkKind: $linkKind
+    skipLinkback: $skipLinkback
     title: $title
     url: $url
   ) {
@@ -21107,6 +21448,8 @@ mutation attachmentLinkGitLabMR(
   $number: Float!
   # The path name to the project including any (sub)groups. E.g. linear/main/client.
   $projectPathWithNamespace: String!
+  # Whether to skip the linkback comment that Linear posts on the pull request or merge request for this link. Applies only to GitHub pull request and GitLab merge request links. Defaults to false.
+  $skipLinkback: Boolean
   # The title to use for the attachment.
   $title: String
   # The URL of the GitLab merge request to link.
@@ -21119,6 +21462,7 @@ mutation attachmentLinkGitLabMR(
     issueId: $issueId
     number: $number
     projectPathWithNamespace: $projectPathWithNamespace
+    skipLinkback: $skipLinkback
     title: $title
     url: $url
   ) {
@@ -21254,6 +21598,8 @@ mutation attachmentLinkURL(
   $id: String
   # The issue for which to link the url. Can be a UUID or issue identifier (e.g., 'LIN-123').
   $issueId: String!
+  # Whether to skip the linkback comment that Linear posts on the pull request or merge request for this link. Applies only to GitHub pull request and GitLab merge request links. Defaults to false.
+  $skipLinkback: Boolean
   # The title to use for the attachment.
   $title: String
   # The url to link.
@@ -21264,6 +21610,7 @@ mutation attachmentLinkURL(
     displayIconUrl: $displayIconUrl
     id: $id
     issueId: $issueId
+    skipLinkback: $skipLinkback
     title: $title
     url: $url
   ) {
@@ -24675,6 +25022,57 @@ mutation updateTeamMembership(
     ...TeamMembershipPayload
   }
 }
+# Pins an existing document or external link to a team home.
+mutation createTeamPinnedResource($input: TeamPinnedResourceCreateInput!) {
+  teamPinnedResourceCreate(input: $input) {
+    ...TeamPinnedResourcePayload
+  }
+}
+# Removes a pinned resource from a team home.
+mutation deleteTeamPinnedResource(
+  # The team pinned resource id.
+  $id: String!
+) {
+  teamPinnedResourceDelete(id: $id) {
+    ...DeletePayload
+  }
+}
+# Updates a pinned resource (section and/or order).
+mutation updateTeamPinnedResource(
+  # The team pinned resource id.
+  $id: String!
+  $input: TeamPinnedResourceUpdateInput!
+) {
+  teamPinnedResourceUpdate(id: $id, input: $input) {
+    ...TeamPinnedResourcePayload
+  }
+}
+# Creates a titled section on a team home for grouping pinned resources.
+mutation createTeamResourceSection($input: TeamResourceSectionCreateInput!) {
+  teamResourceSectionCreate(input: $input) {
+    ...TeamResourceSectionPayload
+  }
+}
+# Deletes a team resource section. Its pins that are not cards are removed from the team home, and its
+# cards stay.
+mutation deleteTeamResourceSection(
+  # The section id.
+  $id: String!
+) {
+  teamResourceSectionDelete(id: $id) {
+    ...DeletePayload
+  }
+}
+# Updates a team resource section.
+mutation updateTeamResourceSection(
+  # The section id.
+  $id: String!
+  $input: TeamResourceSectionUpdateInput!
+) {
+  teamResourceSectionUpdate(id: $id, input: $input) {
+    ...TeamResourceSectionPayload
+  }
+}
 # Restores an archived team and cancels its scheduled deletion while the grace period still permits
 # cancellation. Requires workspace team-management permission, access to the team, and capacity for
 # another active team on the workspace’s plan.
@@ -25093,5 +25491,56 @@ mutation updateWorkflowState(
 ) {
   workflowStateUpdate(id: $id, input: $input) {
     ...WorkflowStatePayload
+  }
+}
+# Pins a workspace document or link to the workspace home.
+mutation createWorkspacePinnedResource($input: WorkspacePinnedResourceCreateInput!) {
+  workspacePinnedResourceCreate(input: $input) {
+    ...WorkspacePinnedResourcePayload
+  }
+}
+# Removes a pin from the workspace home.
+mutation deleteWorkspacePinnedResource(
+  # The workspace pinned resource id.
+  $id: String!
+) {
+  workspacePinnedResourceDelete(id: $id) {
+    ...DeletePayload
+  }
+}
+# Moves or reorders a workspace home pin.
+mutation updateWorkspacePinnedResource(
+  # The workspace pinned resource id.
+  $id: String!
+  $input: WorkspacePinnedResourceUpdateInput!
+) {
+  workspacePinnedResourceUpdate(id: $id, input: $input) {
+    ...WorkspacePinnedResourcePayload
+  }
+}
+# Creates a titled section on the workspace home for grouping pinned resources.
+mutation createWorkspaceResourceSection($input: WorkspaceResourceSectionCreateInput!) {
+  workspaceResourceSectionCreate(input: $input) {
+    ...WorkspaceResourceSectionPayload
+  }
+}
+# Deletes a workspace home section. Its pins that are not cards are removed from the workspace home,
+# and its cards stay.
+mutation deleteWorkspaceResourceSection(
+  # The section id.
+  $id: String!
+) {
+  workspaceResourceSectionDelete(id: $id) {
+    ...DeletePayload
+  }
+}
+# Updates a workspace home section.
+mutation updateWorkspaceResourceSection(
+  # The section id.
+  $id: String!
+  $input: WorkspaceResourceSectionUpdateInput!
+) {
+  workspaceResourceSectionUpdate(id: $id, input: $input) {
+    ...WorkspaceResourceSectionPayload
   }
 }

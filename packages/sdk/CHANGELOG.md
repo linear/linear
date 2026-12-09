@@ -1,5 +1,177 @@
 # Change Log
 
+## 104.2.0
+
+### Minor Changes
+
+- feat(schema): [dangerous] Input field 'cycleId' was added to input object type 'DocumentCreateInput' (DocumentCreateInput.cycleId)
+
+  feat(schema): [dangerous] Input field 'initiativeId' was added to input object type 'DocumentCreateInput' (DocumentCreateInput.initiativeId)
+
+  feat(schema): [dangerous] Input field 'parentOrganizationId' was added to input object type 'DocumentCreateInput' (DocumentCreateInput.parentOrganizationId)
+
+  feat(schema): [dangerous] Input field 'isWorkspaceLevel' was added to input object type 'DocumentFilter' (DocumentFilter.isWorkspaceLevel)
+
+  feat(schema): [dangerous] Input field 'cycleId' was added to input object type 'DocumentUpdateInput' (DocumentUpdateInput.cycleId)
+
+  feat(schema): [dangerous] Input field 'initiativeId' was added to input object type 'DocumentUpdateInput' (DocumentUpdateInput.initiativeId)
+
+  feat(schema): [dangerous] Input field 'parentOrganizationId' was added to input object type 'DocumentUpdateInput' (DocumentUpdateInput.parentOrganizationId)
+
+  feat(schema): [dangerous] Input field 'slaBreachesAt' was added to input object type 'IssueCreateInput' (IssueCreateInput.slaBreachesAt)
+
+  feat(schema): [dangerous] Input field 'slaStartedAt' was added to input object type 'IssueCreateInput' (IssueCreateInput.slaStartedAt)
+
+  feat(schema): [dangerous] Input field 'slaBreachesAt' was added to input object type 'IssueUpdateInput' (IssueUpdateInput.slaBreachesAt)
+
+  feat(schema): [dangerous] Input field 'slaStartedAt' was added to input object type 'IssueUpdateInput' (IssueUpdateInput.slaStartedAt)
+
+  feat(schema): [dangerous] Argument 'skipLinkback: Boolean' added to field 'Mutation.attachmentLinkGitHubPR' (Mutation.attachmentLinkGitHubPR.skipLinkback)
+
+  feat(schema): [dangerous] Argument 'skipLinkback: Boolean' added to field 'Mutation.attachmentLinkGitLabMR' (Mutation.attachmentLinkGitLabMR.skipLinkback)
+
+  feat(schema): [dangerous] Argument 'skipLinkback: Boolean' added to field 'Mutation.attachmentLinkURL' (Mutation.attachmentLinkURL.skipLinkback)
+
+  feat(schema): [dangerous] Input field 'isWorkspaceLevel' was added to input object type 'NullableDocumentFilter' (NullableDocumentFilter.isWorkspaceLevel)
+
+  feat(schema): [dangerous] Input field 'encryptionKey' was added to input object type 'PushSubscriptionCreateInput' (PushSubscriptionCreateInput.encryptionKey)
+
+  feat(schema): [dangerous] Enum value 'privateDocumentMentionToastDismissed' was added to enum 'UserFlagType' (UserFlagType.privateDocumentMentionToastDismissed)
+
+  feat(schema): [non_breaking] Type 'TeamPinnedResourceCreateInput' was added (TeamPinnedResourceCreateInput)
+
+  feat(schema): [non_breaking] Type 'TeamPinnedResourcePayload' was added (TeamPinnedResourcePayload)
+
+  feat(schema): [non_breaking] Type 'TeamPinnedResourceUpdateInput' was added (TeamPinnedResourceUpdateInput)
+
+  feat(schema): [non_breaking] Type 'TeamResourceSectionCreateInput' was added (TeamResourceSectionCreateInput)
+
+  feat(schema): [non_breaking] Type 'TeamResourceSectionPayload' was added (TeamResourceSectionPayload)
+
+  feat(schema): [non_breaking] Type 'TeamResourceSectionUpdateInput' was added (TeamResourceSectionUpdateInput)
+
+  feat(schema): [non_breaking] Type 'UsageCreditBalance' was added (UsageCreditBalance)
+
+  feat(schema): [non_breaking] Type 'UsageCreditGrant' was added (UsageCreditGrant)
+
+  feat(schema): [non_breaking] Type 'UsageCreditGrantConnection' was added (UsageCreditGrantConnection)
+
+  feat(schema): [non_breaking] Type 'UsageCreditGrantEdge' was added (UsageCreditGrantEdge)
+
+  feat(schema): [non_breaking] Type 'UsageFeature' was added (UsageFeature)
+
+  feat(schema): [non_breaking] Type 'UsageFeatureComparator' was added (UsageFeatureComparator)
+
+  feat(schema): [non_breaking] Type 'UsageLoopFilter' was added (UsageLoopFilter)
+
+  feat(schema): [non_breaking] Type 'UsageSessionSpend' was added (UsageSessionSpend)
+
+  feat(schema): [non_breaking] Type 'UsageSessionSpendConnection' was added (UsageSessionSpendConnection)
+
+  feat(schema): [non_breaking] Type 'UsageSessionSpendEdge' was added (UsageSessionSpendEdge)
+
+  feat(schema): [non_breaking] Type 'UsageSpendConnection' was added (UsageSpendConnection)
+
+  feat(schema): [non_breaking] Type 'UsageSpendDimension' was added (UsageSpendDimension)
+
+  feat(schema): [non_breaking] Type 'UsageSpendFilter' was added (UsageSpendFilter)
+
+  feat(schema): [non_breaking] Type 'UsageSpendInterval' was added (UsageSpendInterval)
+
+  feat(schema): [non_breaking] Type 'UsageSpendRow' was added (UsageSpendRow)
+
+  feat(schema): [non_breaking] Type 'UsageSpendRowEdge' was added (UsageSpendRowEdge)
+
+  feat(schema): [non_breaking] Type 'UsageTeamFilter' was added (UsageTeamFilter)
+
+  feat(schema): [non_breaking] Type 'UsageUserFilter' was added (UsageUserFilter)
+
+  feat(schema): [non_breaking] Type 'WorkspacePinnedResource' was added (WorkspacePinnedResource)
+
+  feat(schema): [non_breaking] Type 'WorkspacePinnedResourceCreateInput' was added (WorkspacePinnedResourceCreateInput)
+
+  feat(schema): [non_breaking] Type 'WorkspacePinnedResourcePayload' was added (WorkspacePinnedResourcePayload)
+
+  feat(schema): [non_breaking] Type 'WorkspacePinnedResourceUpdateInput' was added (WorkspacePinnedResourceUpdateInput)
+
+  feat(schema): [non_breaking] Type 'WorkspaceResourceSection' was added (WorkspaceResourceSection)
+
+  feat(schema): [non_breaking] Type 'WorkspaceResourceSectionCreateInput' was added (WorkspaceResourceSectionCreateInput)
+
+  feat(schema): [non_breaking] Type 'WorkspaceResourceSectionPayload' was added (WorkspaceResourceSectionPayload)
+
+  feat(schema): [non_breaking] Type 'WorkspaceResourceSectionUpdateInput' was added (WorkspaceResourceSectionUpdateInput)
+
+  feat(schema): [non_breaking] Field 'CustomerNeed.url' description changed from 'The URL of the source attachment linked to this need, if any. Returns the URL from either the issue attachment or project attachment. Null if the need has no attached source.' to 'The URL of the source attachment linked to this need, if any. Prefers the request-owned source, otherwise returns the issue or project attachment URL. Null if the need has no attached source.' (CustomerNeed.url)
+
+  feat(schema): [non_breaking] Field 'cycle' was added to object type 'Document' (Document.cycle)
+
+  feat(schema): [non_breaking] Field 'isWorkspaceLevel' was added to object type 'Document' (Document.isWorkspaceLevel)
+
+  feat(schema): [non_breaking] Field 'teamPinnedResources' was added to object type 'Document' (Document.teamPinnedResources)
+
+  feat(schema): [non_breaking] Field 'cycle' was added to object type 'DocumentSearchResult' (DocumentSearchResult.cycle)
+
+  feat(schema): [non_breaking] Field 'isWorkspaceLevel' was added to object type 'DocumentSearchResult' (DocumentSearchResult.isWorkspaceLevel)
+
+  feat(schema): [non_breaking] Field 'teamPinnedResources' was added to object type 'DocumentSearchResult' (DocumentSearchResult.teamPinnedResources)
+
+  feat(schema): [non_breaking] Field 'teamPinnedResourceCreate' was added to object type 'Mutation' (Mutation.teamPinnedResourceCreate)
+
+  feat(schema): [non_breaking] Field 'teamPinnedResourceDelete' was added to object type 'Mutation' (Mutation.teamPinnedResourceDelete)
+
+  feat(schema): [non_breaking] Field 'teamPinnedResourceUpdate' was added to object type 'Mutation' (Mutation.teamPinnedResourceUpdate)
+
+  feat(schema): [non_breaking] Field 'teamResourceSectionCreate' was added to object type 'Mutation' (Mutation.teamResourceSectionCreate)
+
+  feat(schema): [non_breaking] Field 'teamResourceSectionDelete' was added to object type 'Mutation' (Mutation.teamResourceSectionDelete)
+
+  feat(schema): [non_breaking] Field 'teamResourceSectionUpdate' was added to object type 'Mutation' (Mutation.teamResourceSectionUpdate)
+
+  feat(schema): [non_breaking] Field 'workspacePinnedResourceCreate' was added to object type 'Mutation' (Mutation.workspacePinnedResourceCreate)
+
+  feat(schema): [non_breaking] Field 'workspacePinnedResourceDelete' was added to object type 'Mutation' (Mutation.workspacePinnedResourceDelete)
+
+  feat(schema): [non_breaking] Field 'workspacePinnedResourceUpdate' was added to object type 'Mutation' (Mutation.workspacePinnedResourceUpdate)
+
+  feat(schema): [non_breaking] Field 'workspaceResourceSectionCreate' was added to object type 'Mutation' (Mutation.workspaceResourceSectionCreate)
+
+  feat(schema): [non_breaking] Field 'workspaceResourceSectionDelete' was added to object type 'Mutation' (Mutation.workspaceResourceSectionDelete)
+
+  feat(schema): [non_breaking] Field 'workspaceResourceSectionUpdate' was added to object type 'Mutation' (Mutation.workspaceResourceSectionUpdate)
+
+  feat(schema): [non_breaking] Field 'teamPinnedResources' was added to object type 'Query' (Query.teamPinnedResources)
+
+  feat(schema): [non_breaking] Field 'teamResourceSections' was added to object type 'Query' (Query.teamResourceSections)
+
+  feat(schema): [non_breaking] Field 'usageCreditBalance' was added to object type 'Query' (Query.usageCreditBalance)
+
+  feat(schema): [non_breaking] Field 'usageSessions' was added to object type 'Query' (Query.usageSessions)
+
+  feat(schema): [non_breaking] Field 'usageSpend' was added to object type 'Query' (Query.usageSpend)
+
+  feat(schema): [non_breaking] Field 'workspacePinnedResources' was added to object type 'Query' (Query.workspacePinnedResources)
+
+  feat(schema): [non_breaking] Field 'workspaceResourceSections' was added to object type 'Query' (Query.workspaceResourceSections)
+
+  feat(schema): [non_breaking] Description for argument 'orderBy' on field 'Query.searchDocuments' changed from 'Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.' to 'Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.' (Query.searchDocuments.orderBy)
+
+  feat(schema): [non_breaking] Description for argument 'orderBy' on field 'Query.searchIssues' changed from 'Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.' to 'Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.' (Query.searchIssues.orderBy)
+
+  feat(schema): [non_breaking] Description for argument 'orderBy' on field 'Query.searchProjects' changed from 'Orders results by creation time or last meaningful update time. Defaults to `createdAt`. Results are newest first with `first` and oldest first with `last`; use the returned `endCursor` as `before` to continue backward. Cannot be combined with custom `sort` options on fields that support them.' to 'Orders results by creation time or last meaningful update time, newest first with `first` and oldest first with `last`. Omit to order results by relevance.' (Query.searchProjects.orderBy)
+
+  feat(schema): [non_breaking] Field 'pinnedResources' was added to object type 'Team' (Team.pinnedResources)
+
+  feat(schema): [non_breaking] Field 'resourceSections' was added to object type 'Team' (Team.resourceSections)
+
+  feat(schema): [non_breaking] Field 'cardSortOrder' was added to object type 'TeamPinnedResource' (TeamPinnedResource.cardSortOrder)
+
+  feat(schema): [non_breaking] Field 'showAsCard' was added to object type 'TeamPinnedResource' (TeamPinnedResource.showAsCard)
+
+  feat(schema): [non_breaking] Field 'isDefault' was added to object type 'TeamResourceSection' (TeamResourceSection.isDefault)
+
+  feat(schema): [non_breaking] Field 'reviewFieldAutopilot' was added to object type 'ViewPreferencesValues' (ViewPreferencesValues.reviewFieldAutopilot)
+
 ## 104.1.0
 
 ### Minor Changes
