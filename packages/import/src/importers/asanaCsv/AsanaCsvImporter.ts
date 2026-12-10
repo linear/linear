@@ -1,5 +1,6 @@
 import csv from "csvtojson";
 import type { Importer, ImportResult, IssuePriority } from "../../types.ts";
+import { parseCalendarDate } from "../../utils/parseCalendarDate.ts";
 
 type AsanaPriority = "High" | "Med" | "Low";
 
@@ -71,7 +72,7 @@ export class AsanaCsvImporter implements Importer {
 
       const priority = mapPriority(row.Priority);
 
-      const dueDate = row["Due Date"] ? new Date(row["Due Date"]) : undefined;
+      const dueDate = parseCalendarDate(row["Due Date"]);
 
       const tags = row.Tags.split(",");
 
