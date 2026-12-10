@@ -7,5 +7,5 @@
     "moduleResolution": "nodenext",
     "esModuleInterop": true
   },
-  "exclude": ["scripts", "src/_tests", "dist", "tsdown.config.ts"]
+  "exclude": ["scripts", "src/_tests", "dist", "tsdown.config.ts", "vitest.config.ts"]
 }

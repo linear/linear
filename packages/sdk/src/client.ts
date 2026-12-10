@@ -3,6 +3,7 @@ import { parseLinearError } from "./error.js";
 import { LinearGraphQLClient } from "./graphql-client.js";
 import { LinearClientOptions, LinearClientParsedOptions, LinearGraphQLClientOptions } from "./types.js";
 import { mergeHeaders, serializeUserAgent } from "./utils.js";
+import { SDK_VERSION } from "./version.js";
 import { LinearSdk } from "./_generated_sdk.js";
 
 const LOCAL_API_HOSTNAMES = new Set(["localhost", "127.0.0.1", "[::1]"]);
@@ -90,14 +91,10 @@ function parseClientOptions({
 
   return {
     headers: mergeHeaders(
-      /** Use configured headers */
-      headers,
-      {
-        /** Override any user agent with the sdk name and version */
-        "User-Agent": serializeUserAgent({
-          [process.env.npm_package_name ?? "@linear/sdk"]: process.env.npm_package_version ?? "unknown",
-        }),
-      }
+      /** Identify the sdk release by default */
+      { "User-Agent": serializeUserAgent({ "@linear/sdk": SDK_VERSION }) },
+      /** Configured headers, including a User-Agent, take precedence */
+      headers
     ),
     fetch: auth.fetch,
     /** Default to production linear api */
