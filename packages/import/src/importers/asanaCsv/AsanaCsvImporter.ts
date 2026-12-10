@@ -13,7 +13,7 @@ interface AsanaIssueType {
   "Assignee Email": string;
   "Start Date": string;
   "Due Date": string;
-  Tags: string;
+  Tags?: string;
   Notes: string;
   Projects: string;
   "Parent Task": string;
@@ -73,7 +73,7 @@ export class AsanaCsvImporter implements Importer {
 
       const dueDate = row["Due Date"] ? new Date(row["Due Date"]) : undefined;
 
-      const tags = row.Tags.split(",");
+      const tags = row.Tags ? row.Tags.split(",") : [];
 
       const assigneeId = row.Assignee && row.Assignee.length > 0 ? row.Assignee : undefined;
 
