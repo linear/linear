@@ -1,8 +1,4 @@
-import { readFileSync } from "node:fs";
 import { defineConfig } from "vitest/config";
+import { define } from "./tsdown.config.js";
 
-const { version } = JSON.parse(readFileSync(new URL("./package.json", import.meta.url), "utf8")) as { version: string };
-
-export default defineConfig({
-  define: { __LINEAR_SDK_VERSION__: JSON.stringify(version) },
-});
+export default defineConfig({ define });
