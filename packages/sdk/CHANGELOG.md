@@ -1,5 +1,61 @@
 # Change Log
 
+## 104.3.0
+
+### Minor Changes
+
+- feat(schema): [dangerous] Input field 'sharedWith' was added to input object type 'DocumentFilter' (DocumentFilter.sharedWith)
+
+  feat(schema): [dangerous] Input field 'triagedFromTeam' was added to input object type 'IssueCollectionFilter' (IssueCollectionFilter.triagedFromTeam)
+
+  feat(schema): [dangerous] Input field 'triagedFromTeam' was added to input object type 'IssueFilter' (IssueFilter.triagedFromTeam)
+
+  feat(schema): [dangerous] Input field 'sharedWith' was added to input object type 'NullableDocumentFilter' (NullableDocumentFilter.sharedWith)
+
+  feat(schema): [dangerous] Input field 'triagedFromTeam' was added to input object type 'NullableIssueFilter' (NullableIssueFilter.triagedFromTeam)
+
+  feat(schema): [dangerous] Enum value 'pullRequestReminder' was added to enum 'OtherNotificationType' (OtherNotificationType.pullRequestReminder)
+
+  feat(schema): [dangerous] Argument 'filter: DocumentSubscriptionFilter' added to field 'Subscription.documentArchived' (Subscription.documentArchived.filter)
+
+  feat(schema): [dangerous] Argument 'filter: DocumentContentSubscriptionFilter' added to field 'Subscription.documentContentCreated' (Subscription.documentContentCreated.filter)
+
+  feat(schema): [dangerous] Argument 'filter: DocumentContentSubscriptionFilter' added to field 'Subscription.documentContentUpdated' (Subscription.documentContentUpdated.filter)
+
+  feat(schema): [dangerous] Argument 'filter: DocumentSubscriptionFilter' added to field 'Subscription.documentCreated' (Subscription.documentCreated.filter)
+
+  feat(schema): [dangerous] Argument 'filter: DocumentSubscriptionFilter' added to field 'Subscription.documentUnarchived' (Subscription.documentUnarchived.filter)
+
+  feat(schema): [dangerous] Argument 'filter: DocumentSubscriptionFilter' added to field 'Subscription.documentUpdated' (Subscription.documentUpdated.filter)
+
+  feat(schema): [dangerous] Enum value 'addToChatShortcutUsed' was added to enum 'UserFlagType' (UserFlagType.addToChatShortcutUsed)
+
+  feat(schema): [dangerous] Enum value 'workbenchConnectDeviceDismissed' was added to enum 'UserFlagType' (UserFlagType.workbenchConnectDeviceDismissed)
+
+  feat(schema): [non_breaking] Type 'DocumentContentSubscriptionFilter' was added (DocumentContentSubscriptionFilter)
+
+  feat(schema): [non_breaking] Type 'DocumentSharedUser' was added (DocumentSharedUser)
+
+  feat(schema): [non_breaking] Type 'DocumentSubscriptionFilter' was added (DocumentSubscriptionFilter)
+
+  feat(schema): [non_breaking] Field 'AgentSkill.shared' description changed from 'Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it.' to 'Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it. Has no effect on team skills, which everyone with access to the team can use.' (AgentSkill.shared)
+
+  feat(schema): [non_breaking] Input field 'CommentCreateInput.documentContentId' description changed from 'The UUID of the DocumentContent to discuss, such as a document’s content or an issue description. Supply this instead of another parent resource; it is a content ID, not the enclosing document’s UUID.' to 'The UUID of the DocumentContent to discuss, such as a document’s content or an issue description. Supply this instead of another parent resource; it is a content ID, not the enclosing document’s UUID. A new thread on document content must highlight text, so API clients can only reply to existing threads here by also setting parentId.' (CommentCreateInput.documentContentId)
+
+  feat(schema): [non_breaking] Field 'sharedWith' was added to object type 'Document' (Document.sharedWith)
+
+  feat(schema): [non_breaking] Field 'sharedWith' was added to object type 'DocumentSearchResult' (DocumentSearchResult.sharedWith)
+
+  feat(schema): [non_breaking] Field 'Mutation.releaseStageCreate' description changed from 'Creates a new release stage in a pipeline. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain.' to 'Creates a new release stage in a pipeline. Continuous pipelines accept only the completed stage. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain.' (Mutation.releaseStageCreate)
+
+  feat(schema): [non_breaking] Field 'Mutation.releaseStageUnarchive' description changed from 'Unarchives a release stage.' to 'Unarchives a release stage. Continuous pipelines accept only the completed stage.' (Mutation.releaseStageUnarchive)
+
+  feat(schema): [non_breaking] Description 'The stage name, display color, type, and position within a pipeline. Custom stages use the started type. Other types use the pipeline’s standard names and colors; only started stages can be frozen.' on type 'ReleaseStageCreateInput' has changed to 'The stage name, display color, type, and position within a pipeline. Custom stages use the started type. Other types use the pipeline’s standard names and colors; only started stages can be frozen. Continuous pipelines accept only the completed stage.' (ReleaseStageCreateInput)
+
+### Patch Changes
+
+- b797096: fix(sdk): Send the installed SDK version in the default User-Agent instead of the host package's name and version, and keep a User-Agent passed in `headers`
+
 ## 104.2.0
 
 ### Minor Changes

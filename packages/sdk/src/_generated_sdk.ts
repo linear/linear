@@ -1107,7 +1107,7 @@ export class AgentSkill extends Request {
   public lastUsedAt?: Date | null;
   /** Recorded skill uses across the workspace in the last 30 days. Updated on use and refreshed periodically as older uses expire, so the count can lag the current 30-day window. */
   public recentUsageCount: number;
-  /** Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it. */
+  /** Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it. Has no effect on team skills, which everyone with access to the team can use. */
   public shared: boolean;
   /** The skill's unique URL slug. */
   public slugId: string;
@@ -4543,6 +4543,7 @@ export class Document extends Request {
     this.trashed = data.trashed ?? undefined;
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
     this.url = data.url;
+    this.sharedWith = data.sharedWith.map(node => new DocumentSharedUser(request, node));
     this.teamPinnedResources = data.teamPinnedResources.map(node => new TeamPinnedResource(request, node));
     this.generalAccess = data.generalAccess ?? undefined;
     this.workspaceAccess = data.workspaceAccess ?? undefined;
@@ -4592,6 +4593,8 @@ export class Document extends Request {
   public updatedAt: Date;
   /** The canonical url for the document. */
   public url: string;
+  /** The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed. */
+  public sharedWith: DocumentSharedUser[];
   /** References to team homes where the document is pinned. */
   public teamPinnedResources: TeamPinnedResource[];
   /** What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access. */
@@ -5215,6 +5218,7 @@ export class DocumentSearchResult extends Request {
     this.trashed = data.trashed ?? undefined;
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
     this.url = data.url;
+    this.sharedWith = data.sharedWith.map(node => new DocumentSharedUser(request, node));
     this.teamPinnedResources = data.teamPinnedResources.map(node => new TeamPinnedResource(request, node));
     this.generalAccess = data.generalAccess ?? undefined;
     this.workspaceAccess = data.workspaceAccess ?? undefined;
@@ -5266,6 +5270,8 @@ export class DocumentSearchResult extends Request {
   public updatedAt: Date;
   /** The canonical url for the document. */
   public url: string;
+  /** The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed. */
+  public sharedWith: DocumentSharedUser[];
   /** References to team homes where the document is pinned. */
   public teamPinnedResources: TeamPinnedResource[];
   /** What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access. */
@@ -5369,6 +5375,32 @@ export class DocumentSearchResult extends Request {
   /** The ID of user who last updated the document. null if the user's account has been deleted. */
   public get updatedById(): string | undefined {
     return this._updatedBy?.id;
+  }
+}
+/**
+ * A user a document is shared with, and their role on it.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.DocumentSharedUserFragment response data
+ */
+export class DocumentSharedUser extends Request {
+  private _user: L.DocumentSharedUserFragment["user"];
+
+  public constructor(request: LinearRequest, data: L.DocumentSharedUserFragment) {
+    super(request);
+    this.role = data.role;
+    this._user = data.user;
+  }
+
+  /** What the user can do with the document. */
+  public role: L.DocumentShareRole;
+  /** The user the document is shared with. */
+  public get user(): LinearFetch<User> | undefined {
+    return new UserQuery(this._request).fetch(this._user.id);
+  }
+  /** The ID of user the document is shared with. */
+  public get userId(): string | undefined {
+    return this._user?.id;
   }
 }
 /**
@@ -18133,11 +18165,11 @@ export class ReleaseStage extends Request {
   public archive() {
     return new ArchiveReleaseStageMutation(this._request).fetch(this.id);
   }
-  /** Creates a new release stage in a pipeline. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain. */
+  /** Creates a new release stage in a pipeline. Continuous pipelines accept only the completed stage. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain. */
   public create(input: L.ReleaseStageCreateInput) {
     return new CreateReleaseStageMutation(this._request).fetch(input);
   }
-  /** Unarchives a release stage. */
+  /** Unarchives a release stage. Continuous pipelines accept only the completed stage. */
   public unarchive() {
     return new UnarchiveReleaseStageMutation(this._request).fetch(this.id);
   }
@@ -53238,7 +53270,7 @@ export class LinearSdk extends Request {
     return new ArchiveReleaseStageMutation(this._request).fetch(id);
   }
   /**
-   * Creates a new release stage in a pipeline. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain.
+   * Creates a new release stage in a pipeline. Continuous pipelines accept only the completed stage. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain.
    *
    * @param input - required input to pass to createReleaseStage
    * @returns ReleaseStagePayload
@@ -53247,7 +53279,7 @@ export class LinearSdk extends Request {
     return new CreateReleaseStageMutation(this._request).fetch(input);
   }
   /**
-   * Unarchives a release stage.
+   * Unarchives a release stage. Continuous pipelines accept only the completed stage.
    *
    * @param id - required id to pass to unarchiveReleaseStage
    * @returns ReleaseStageArchivePayload

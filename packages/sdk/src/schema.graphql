@@ -1190,7 +1190,7 @@ type AgentSkill implements Node {
   """
   recentUsageCount: Float!
   """
-  Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it.
+  Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it. Has no effect on team skills, which everyone with access to the team can use.
   """
   shared: Boolean!
   """
@@ -2996,7 +2996,7 @@ input CommentCreateInput {
   """
   doNotSubscribeToIssue: Boolean
   """
-  The UUID of the DocumentContent to discuss, such as a document’s content or an issue description. Supply this instead of another parent resource; it is a content ID, not the enclosing document’s UUID.
+  The UUID of the DocumentContent to discuss, such as a document’s content or an issue description. Supply this instead of another parent resource; it is a content ID, not the enclosing document’s UUID. A new thread on document content must highlight text, so API clients can only reply to existing threads here by also setting parentId.
   """
   documentContentId: String
   """
@@ -6704,6 +6704,10 @@ type Document implements Node {
   """
   release: Release
   """
+  The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed.
+  """
+  sharedWith: [DocumentSharedUser!]!
+  """
   Unique short identifier used in the document’s URL.
   """
   slugId: String!
@@ -7057,6 +7061,28 @@ type DocumentContentRevision implements Node {
 }
 
 """
+Filters document content events using the content's values in the event. All supplied conditions must match. IDs must be UUIDs. Exclusions with `neq` or `nin` do not match an unset relationship, such as content that does not belong to a document.
+"""
+input DocumentContentSubscriptionFilter {
+  """
+  Filter by the ID of the document that the content belongs to.
+  """
+  documentId: IDComparator
+  """
+  Filter by document content ID.
+  """
+  id: IDComparator
+  """
+  Filter by the ID of the issue that the content belongs to.
+  """
+  issueId: IDComparator
+  """
+  Filter by the ID of the project that the content belongs to.
+  """
+  projectId: IDComparator
+}
+
+"""
 The metadata and optional Markdown body for a new document. Choose exactly one container: a project, team, issue, or release. To create a page (sub-document) under another document, set parentDocumentId instead. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body.
 """
 input DocumentCreateInput {
@@ -7248,6 +7274,10 @@ input DocumentFilter {
   Comparator for the document's searchable content.
   """
   searchableContent: ContentComparator
+  """
+  Filters that the users the document is shared with must satisfy, at any role. The owner of a personal document is not one of them.
+  """
+  sharedWith: UserCollectionFilter
   """
   Conditions on the document’s short URL identifier. This differs from its UUID and title.
   """
@@ -7524,6 +7554,10 @@ type DocumentSearchResult implements Node {
   """
   release: Release
   """
+  The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed.
+  """
+  sharedWith: [DocumentSharedUser!]!
+  """
   Unique short identifier used in the document’s URL.
   """
   slugId: String!
@@ -7639,6 +7673,20 @@ enum DocumentShareRole {
 }
 
 """
+A user a document is shared with, and their role on it.
+"""
+type DocumentSharedUser {
+  """
+  What the user can do with the document.
+  """
+  role: DocumentShareRole!
+  """
+  The user the document is shared with.
+  """
+  user: User!
+}
+
+"""
 Document sorting options.
 """
 input DocumentSortInput {
@@ -7662,6 +7710,16 @@ input DocumentSortInput {
   Sort by document last-updated date.
   """
   updatedAt: DocumentUpdatedAtSort
+}
+
+"""
+Filters document events using the document's values in the event. All supplied conditions must match. IDs must be UUIDs.
+"""
+input DocumentSubscriptionFilter {
+  """
+  Filter by document ID.
+  """
+  id: IDComparator
 }
 
 """
@@ -14727,6 +14785,10 @@ input IssueCollectionFilter {
   """
   triagedAt: NullableDateComparator
   """
+  Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded.
+  """
+  triagedFromTeam: NullableTeamFilter
+  """
   Filters by the last meaningful update time. Some background changes do not advance it. Use `gte` and `lt` together to select a time window.
   """
   updatedAt: DateComparator
@@ -15391,6 +15453,10 @@ input IssueFilter {
   Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage.
   """
   triagedAt: NullableDateComparator
+  """
+  Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded.
+  """
+  triagedFromTeam: NullableTeamFilter
   """
   Filters by the last meaningful update time. Some background changes do not advance it. Use `gte` and `lt` together to select a time window.
   """
@@ -22732,7 +22798,7 @@ type Mutation {
     id: String!
   ): ReleaseStageArchivePayload!
   """
-  Creates a new release stage in a pipeline. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain.
+  Creates a new release stage in a pipeline. Continuous pipelines accept only the completed stage. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain.
   """
   releaseStageCreate(
     """
@@ -22741,7 +22807,7 @@ type Mutation {
     input: ReleaseStageCreateInput!
   ): ReleaseStagePayload!
   """
-  Unarchives a release stage.
+  Unarchives a release stage. Continuous pipelines accept only the completed stage.
   """
   releaseStageUnarchive(
     """
@@ -24764,6 +24830,10 @@ input NullableDocumentFilter {
   """
   searchableContent: ContentComparator
   """
+  Filters that the users the document is shared with must satisfy, at any role. The owner of a personal document is not one of them.
+  """
+  sharedWith: UserCollectionFilter
+  """
   Conditions on the document’s short URL identifier. This differs from its UUID and title.
   """
   slugId: StringComparator
@@ -25267,6 +25337,10 @@ input NullableIssueFilter {
   Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage.
   """
   triagedAt: NullableDateComparator
+  """
+  Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded.
+  """
+  triagedFromTeam: NullableTeamFilter
   """
   Filters by the last meaningful update time. Some background changes do not advance it. Use `gte` and `lt` together to select a time window.
   """
@@ -27700,6 +27774,7 @@ enum OtherNotificationType {
   pullRequestCommentMention
   pullRequestCommented
   pullRequestMention
+  pullRequestReminder
   pullRequestRemovedFromMergeQueue
   pullRequestReviewRequested
   pullRequestReviewRerequested
@@ -38158,7 +38233,7 @@ type ReleaseStageConnection {
 }
 
 """
-The stage name, display color, type, and position within a pipeline. Custom stages use the started type. Other types use the pipeline’s standard names and colors; only started stages can be frozen.
+The stage name, display color, type, and position within a pipeline. Custom stages use the started type. Other types use the pipeline’s standard names and colors; only started stages can be frozen. Continuous pipelines accept only the completed stage.
 """
 input ReleaseStageCreateInput {
   """
@@ -39924,11 +39999,21 @@ type Subscription {
   """
   Triggered when a document is archived
   """
-  documentArchived: Document!
+  documentArchived(
+    """
+    Optional filter for document subscription events.
+    """
+    filter: DocumentSubscriptionFilter
+  ): Document!
   """
   Triggered when a document content is created
   """
-  documentContentCreated: DocumentContent!
+  documentContentCreated(
+    """
+    Optional filter for document content subscription events.
+    """
+    filter: DocumentContentSubscriptionFilter
+  ): DocumentContent!
   """
   Triggered when a document content revision is created
   """
@@ -39944,19 +40029,39 @@ type Subscription {
   """
   Triggered when a document content is updated
   """
-  documentContentUpdated: DocumentContent!
+  documentContentUpdated(
+    """
+    Optional filter for document content subscription events.
+    """
+    filter: DocumentContentSubscriptionFilter
+  ): DocumentContent!
   """
   Triggered when a document is created
   """
-  documentCreated: Document!
+  documentCreated(
+    """
+    Optional filter for document subscription events.
+    """
+    filter: DocumentSubscriptionFilter
+  ): Document!
   """
   Triggered when a document is unarchived
   """
-  documentUnarchived: Document!
+  documentUnarchived(
+    """
+    Optional filter for document subscription events.
+    """
+    filter: DocumentSubscriptionFilter
+  ): Document!
   """
   Triggered when a document is updated
   """
-  documentUpdated: Document!
+  documentUpdated(
+    """
+    Optional filter for document subscription events.
+    """
+    filter: DocumentSubscriptionFilter
+  ): Document!
   """
   Triggered when a draft is created
   """
@@ -44232,6 +44337,7 @@ input UserFilter {
 The types of flags that the user can have.
 """
 enum UserFlagType {
+  addToChatShortcutUsed
   agentExamplesDismissed
   agentHomeHeadlineSeen
   agentHomePageNotice
@@ -44297,6 +44403,7 @@ enum UserFlagType {
   tryRoadmapsDismissed
   tryTriageDismissed
   updatedSlackThreadSyncIntegration
+  workbenchConnectDeviceDismissed
   workspaceSetupCompletedHidden
 }
 
