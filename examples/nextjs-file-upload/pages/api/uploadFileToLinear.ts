@@ -1,9 +1,9 @@
-import { NextApiRequest, NextApiResponse } from "next";
+import type { NextApiRequest, NextApiResponse } from "next";
 import multer from "multer";
 import fetch, { Headers } from "node-fetch";
 import { LinearClient } from "@linear/sdk";
-import { NextFunction } from "express";
-import { IncomingMessage, ServerResponse } from "http";
+import type { NextFunction } from "express";
+import type { IncomingMessage, ServerResponse } from "http";
 
 const linearClient = new LinearClient({ apiKey: process.env.LINEAR_API_KEY });
 const storage = multer.memoryStorage();
@@ -49,12 +49,16 @@ async function uploadFileToLinear(file: Express.Multer.File): Promise<string> {
   uploadPayload.uploadFile.headers.forEach(({ key, value }) => headers.set(key, value));
 
   try {
-    await fetch(uploadUrl, {
+    const response = await fetch(uploadUrl, {
       // Note PUT is important here, other verbs will not work.
       method: "PUT",
       body: file.buffer,
       headers,
     });
+
+    if (!response.ok) {
+      throw new Error(`Upload failed with HTTP ${response.status}`);
+    }
 
     return assetUrl;
   } catch (e) {
