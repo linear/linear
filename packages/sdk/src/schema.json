@@ -3983,7 +3983,7 @@
           },
           {
             "name": "shared",
-            "description": "Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it.",
+            "description": "Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it. Has no effect on team skills, which everyone with access to the team can use.",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -10100,7 +10100,7 @@
           },
           {
             "name": "documentContentId",
-            "description": "The UUID of the DocumentContent to discuss, such as a document’s content or an issue description. Supply this instead of another parent resource; it is a content ID, not the enclosing document’s UUID.",
+            "description": "The UUID of the DocumentContent to discuss, such as a document’s content or an issue description. Supply this instead of another parent resource; it is a content ID, not the enclosing document’s UUID. A new thread on document content must highlight text, so API clients can only reply to existing threads here by also setting parentId.",
             "type": {
               "kind": "SCALAR",
               "name": "String",
@@ -22155,6 +22155,30 @@
             "deprecationReason": null
           },
           {
+            "name": "sharedWith",
+            "description": "The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "OBJECT",
+                    "name": "DocumentSharedUser",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "slugId",
             "description": "Unique short identifier used in the document’s URL.",
             "args": [],
@@ -23384,6 +23408,65 @@
       },
       {
         "kind": "INPUT_OBJECT",
+        "name": "DocumentContentSubscriptionFilter",
+        "description": "Filters document content events using the content's values in the event. All supplied conditions must match. IDs must be UUIDs. Exclusions with `neq` or `nin` do not match an unset relationship, such as content that does not belong to a document.",
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "documentId",
+            "description": "Filter by the ID of the document that the content belongs to.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "id",
+            "description": "Filter by document content ID.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "issueId",
+            "description": "Filter by the ID of the issue that the content belongs to.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "projectId",
+            "description": "Filter by the ID of the project that the content belongs to.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
         "name": "DocumentCreateInput",
         "description": "The metadata and optional Markdown body for a new document. Choose exactly one container: a project, team, issue, or release. To create a page (sub-document) under another document, set parentDocumentId instead. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body.",
         "fields": null,
@@ -23946,6 +24029,18 @@
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "ContentComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "sharedWith",
+            "description": "Filters that the users the document is shared with must satisfy, at any role. The owner of a personal document is not one of them.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "UserCollectionFilter",
               "ofType": null
             },
             "defaultValue": null,
@@ -24852,6 +24947,30 @@
             "deprecationReason": null
           },
           {
+            "name": "sharedWith",
+            "description": "The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "OBJECT",
+                    "name": "DocumentSharedUser",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "slugId",
             "description": "Unique short identifier used in the document’s URL.",
             "args": [],
@@ -25213,6 +25332,49 @@
         "possibleTypes": null
       },
       {
+        "kind": "OBJECT",
+        "name": "DocumentSharedUser",
+        "description": "A user a document is shared with, and their role on it.",
+        "fields": [
+          {
+            "name": "role",
+            "description": "What the user can do with the document.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "ENUM",
+                "name": "DocumentShareRole",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "user",
+            "description": "The user the document is shared with.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "OBJECT",
+                "name": "User",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
         "kind": "INPUT_OBJECT",
         "name": "DocumentSortInput",
         "description": "Document sorting options.",
@@ -25272,6 +25434,29 @@
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "DocumentUpdatedAtSort",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "DocumentSubscriptionFilter",
+        "description": "Filters document events using the document's values in the event. All supplied conditions must match. IDs must be UUIDs.",
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "id",
+            "description": "Filter by document ID.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDComparator",
               "ofType": null
             },
             "defaultValue": null,
@@ -48268,6 +48453,18 @@
             "deprecationReason": null
           },
           {
+            "name": "triagedFromTeam",
+            "description": "Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "NullableTeamFilter",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "updatedAt",
             "description": "Filters by the last meaningful update time. Some background changes do not advance it. Use `gte` and `lt` together to select a time window.",
             "type": {
@@ -50380,6 +50577,18 @@
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "NullableDateComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "triagedFromTeam",
+            "description": "Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "NullableTeamFilter",
               "ofType": null
             },
             "defaultValue": null,
@@ -75344,7 +75553,7 @@
           },
           {
             "name": "releaseStageCreate",
-            "description": "Creates a new release stage in a pipeline. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain.",
+            "description": "Creates a new release stage in a pipeline. Continuous pipelines accept only the completed stage. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain.",
             "args": [
               {
                 "name": "input",
@@ -75377,7 +75586,7 @@
           },
           {
             "name": "releaseStageUnarchive",
-            "description": "Unarchives a release stage.",
+            "description": "Unarchives a release stage. Continuous pipelines accept only the completed stage.",
             "args": [
               {
                 "name": "id",
@@ -83147,6 +83356,18 @@
             "deprecationReason": null
           },
           {
+            "name": "sharedWith",
+            "description": "Filters that the users the document is shared with must satisfy, at any role. The owner of a personal document is not one of them.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "UserCollectionFilter",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "slugId",
             "description": "Conditions on the document’s short URL identifier. This differs from its UUID and title.",
             "type": {
@@ -84688,6 +84909,18 @@
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "NullableDateComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "triagedFromTeam",
+            "description": "Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "NullableTeamFilter",
               "ofType": null
             },
             "defaultValue": null,
@@ -92918,6 +93151,12 @@
           },
           {
             "name": "pullRequestMention",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "pullRequestReminder",
             "description": null,
             "isDeprecated": false,
             "deprecationReason": null
@@ -127478,7 +127717,7 @@
       {
         "kind": "INPUT_OBJECT",
         "name": "ReleaseStageCreateInput",
-        "description": "The stage name, display color, type, and position within a pipeline. Custom stages use the started type. Other types use the pipeline’s standard names and colors; only started stages can be frozen.",
+        "description": "The stage name, display color, type, and position within a pipeline. Custom stages use the started type. Other types use the pipeline’s standard names and colors; only started stages can be frozen. Continuous pipelines accept only the completed stage.",
         "fields": null,
         "inputFields": [
           {
@@ -133177,7 +133416,20 @@
           {
             "name": "documentArchived",
             "description": "Triggered when a document is archived",
-            "args": [],
+            "args": [
+              {
+                "name": "filter",
+                "description": "Optional filter for document subscription events.",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DocumentSubscriptionFilter",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
             "type": {
               "kind": "NON_NULL",
               "name": null,
@@ -133193,7 +133445,20 @@
           {
             "name": "documentContentCreated",
             "description": "Triggered when a document content is created",
-            "args": [],
+            "args": [
+              {
+                "name": "filter",
+                "description": "Optional filter for document content subscription events.",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DocumentContentSubscriptionFilter",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
             "type": {
               "kind": "NON_NULL",
               "name": null,
@@ -133257,7 +133522,20 @@
           {
             "name": "documentContentUpdated",
             "description": "Triggered when a document content is updated",
-            "args": [],
+            "args": [
+              {
+                "name": "filter",
+                "description": "Optional filter for document content subscription events.",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DocumentContentSubscriptionFilter",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
             "type": {
               "kind": "NON_NULL",
               "name": null,
@@ -133273,7 +133551,20 @@
           {
             "name": "documentCreated",
             "description": "Triggered when a document is created",
-            "args": [],
+            "args": [
+              {
+                "name": "filter",
+                "description": "Optional filter for document subscription events.",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DocumentSubscriptionFilter",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
             "type": {
               "kind": "NON_NULL",
               "name": null,
@@ -133289,7 +133580,20 @@
           {
             "name": "documentUnarchived",
             "description": "Triggered when a document is unarchived",
-            "args": [],
+            "args": [
+              {
+                "name": "filter",
+                "description": "Optional filter for document subscription events.",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DocumentSubscriptionFilter",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
             "type": {
               "kind": "NON_NULL",
               "name": null,
@@ -133305,7 +133609,20 @@
           {
             "name": "documentUpdated",
             "description": "Triggered when a document is updated",
-            "args": [],
+            "args": [
+              {
+                "name": "filter",
+                "description": "Optional filter for document subscription events.",
+                "type": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "DocumentSubscriptionFilter",
+                  "ofType": null
+                },
+                "defaultValue": null,
+                "isDeprecated": false,
+                "deprecationReason": null
+              }
+            ],
             "type": {
               "kind": "NON_NULL",
               "name": null,
@@ -147190,6 +147507,12 @@
         "interfaces": null,
         "enumValues": [
           {
+            "name": "addToChatShortcutUsed",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "agentExamplesDismissed",
             "description": null,
             "isDeprecated": false,
@@ -147575,6 +147898,12 @@
           },
           {
             "name": "updatedSlackThreadSyncIntegration",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "workbenchConnectDeviceDismissed",
             "description": null,
             "isDeprecated": false,
             "deprecationReason": null

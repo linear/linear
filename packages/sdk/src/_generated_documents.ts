@@ -720,7 +720,7 @@ export type AgentSkill = Node & {
   owner: User;
   /** Recorded skill uses across the workspace in the last 30 days. Updated on use and refreshed periodically as older uses expire, so the count can lag the current 30-day window. */
   recentUsageCount: Scalars["Float"];
-  /** Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it. */
+  /** Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it. Has no effect on team skills, which everyone with access to the team can use. */
   shared: Scalars["Boolean"];
   /** The skill's unique URL slug. */
   slugId: Scalars["String"];
@@ -1702,7 +1702,7 @@ export type CommentCreateInput = {
   displayIconUrl?: InputMaybe<Scalars["String"]>;
   /** Skip automatically subscribing the author to the issue. Defaults to false. */
   doNotSubscribeToIssue?: InputMaybe<Scalars["Boolean"]>;
-  /** The UUID of the DocumentContent to discuss, such as a document’s content or an issue description. Supply this instead of another parent resource; it is a content ID, not the enclosing document’s UUID. */
+  /** The UUID of the DocumentContent to discuss, such as a document’s content or an issue description. Supply this instead of another parent resource; it is a content ID, not the enclosing document’s UUID. A new thread on document content must highlight text, so API clients can only reply to existing threads here by also setting parentId. */
   documentContentId?: InputMaybe<Scalars["String"]>;
   /** The identifier in UUID v4 format. If none is provided, the backend will generate one. */
   id?: InputMaybe<Scalars["String"]>;
@@ -3706,6 +3706,8 @@ export type Document = Node & {
   project?: Maybe<Project>;
   /** The release that the document is associated with. Null if the document belongs to a different parent entity type. */
   release?: Maybe<Release>;
+  /** The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed. */
+  sharedWith: Array<DocumentSharedUser>;
   /** Unique short identifier used in the document’s URL. */
   slugId: Scalars["String"];
   /** The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list. */
@@ -3908,6 +3910,18 @@ export type DocumentContentRevision = Node & {
   updatedAt: Scalars["DateTime"];
 };
 
+/** Filters document content events using the content's values in the event. All supplied conditions must match. IDs must be UUIDs. Exclusions with `neq` or `nin` do not match an unset relationship, such as content that does not belong to a document. */
+export type DocumentContentSubscriptionFilter = {
+  /** Filter by the ID of the document that the content belongs to. */
+  documentId?: InputMaybe<IdComparator>;
+  /** Filter by document content ID. */
+  id?: InputMaybe<IdComparator>;
+  /** Filter by the ID of the issue that the content belongs to. */
+  issueId?: InputMaybe<IdComparator>;
+  /** Filter by the ID of the project that the content belongs to. */
+  projectId?: InputMaybe<IdComparator>;
+};
+
 /** The metadata and optional Markdown body for a new document. Choose exactly one container: a project, team, issue, or release. To create a page (sub-document) under another document, set parentDocumentId instead. The document’s UUID identifies its metadata, while a separate DocumentContent record holds its body. */
 export type DocumentCreateInput = {
   /** Icon color as a hexadecimal CSS color, such as #5E6AD2. */
@@ -4009,6 +4023,8 @@ export type DocumentFilter = {
   release?: InputMaybe<ReleaseFilter>;
   /** Comparator for the document's searchable content. */
   searchableContent?: InputMaybe<ContentComparator>;
+  /** Filters that the users the document is shared with must satisfy, at any role. The owner of a personal document is not one of them. */
+  sharedWith?: InputMaybe<UserCollectionFilter>;
   /** Conditions on the document’s short URL identifier. This differs from its UUID and title. */
   slugId?: InputMaybe<StringComparator>;
   /** Conditions on the team directly associated with the document. Use null: true when no team is set on the document. */
@@ -4143,6 +4159,8 @@ export type DocumentSearchResult = Node & {
   project?: Maybe<Project>;
   /** The release that the document is associated with. Null if the document belongs to a different parent entity type. */
   release?: Maybe<Release>;
+  /** The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed. */
+  sharedWith: Array<DocumentSharedUser>;
   /** Unique short identifier used in the document’s URL. */
   slugId: Scalars["String"];
   /** The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list. */
@@ -4211,6 +4229,15 @@ export enum DocumentShareRole {
   View = "view",
 }
 
+/** A user a document is shared with, and their role on it. */
+export type DocumentSharedUser = {
+  __typename?: "DocumentSharedUser";
+  /** What the user can do with the document. */
+  role: DocumentShareRole;
+  /** The user the document is shared with. */
+  user: User;
+};
+
 /** Document sorting options. */
 export type DocumentSortInput = {
   /** Sort by document creation date. */
@@ -4223,6 +4250,12 @@ export type DocumentSortInput = {
   title?: InputMaybe<DocumentTitleSort>;
   /** Sort by document last-updated date. */
   updatedAt?: InputMaybe<DocumentUpdatedAtSort>;
+};
+
+/** Filters document events using the document's values in the event. All supplied conditions must match. IDs must be UUIDs. */
+export type DocumentSubscriptionFilter = {
+  /** Filter by document ID. */
+  id?: InputMaybe<IdComparator>;
 };
 
 /** Document title sorting options. */
@@ -8036,6 +8069,8 @@ export type IssueCollectionFilter = {
   triageTime?: InputMaybe<NullableDurationComparator>;
   /** Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage. */
   triagedAt?: InputMaybe<NullableDateComparator>;
+  /** Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded. */
+  triagedFromTeam?: InputMaybe<NullableTeamFilter>;
   /** Filters by the last meaningful update time. Some background changes do not advance it. Use `gte` and `lt` together to select a time window. */
   updatedAt?: InputMaybe<DateComparator>;
 };
@@ -8373,6 +8408,8 @@ export type IssueFilter = {
   triageTime?: InputMaybe<NullableDurationComparator>;
   /** Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage. */
   triagedAt?: InputMaybe<NullableDateComparator>;
+  /** Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded. */
+  triagedFromTeam?: InputMaybe<NullableTeamFilter>;
   /** Filters by the last meaningful update time. Some background changes do not advance it. Use `gte` and `lt` together to select a time window. */
   updatedAt?: InputMaybe<DateComparator>;
 };
@@ -10967,9 +11004,9 @@ export type Mutation = {
   releasePipelineUpdate: ReleasePipelinePayload;
   /** Archives a release stage. Only started-type stages can be archived, and only if they have no active releases and at least one other stage of the same type remains. Cannot archive the last non-frozen started stage. */
   releaseStageArchive: ReleaseStageArchivePayload;
-  /** Creates a new release stage in a pipeline. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain. */
+  /** Creates a new release stage in a pipeline. Continuous pipelines accept only the completed stage. Non-started stages must use default names and colors and are unique by type; creating a canonical duplicate returns the existing stage. Started stages can optionally be frozen, but at least one non-frozen started stage must remain. */
   releaseStageCreate: ReleaseStagePayload;
-  /** Unarchives a release stage. */
+  /** Unarchives a release stage. Continuous pipelines accept only the completed stage. */
   releaseStageUnarchive: ReleaseStageArchivePayload;
   /** Updates an existing release stage. Only started-type stages can be edited. Supports updating name, color, position, and frozen status. */
   releaseStageUpdate: ReleaseStagePayload;
@@ -13513,6 +13550,8 @@ export type NullableDocumentFilter = {
   release?: InputMaybe<ReleaseFilter>;
   /** Comparator for the document's searchable content. */
   searchableContent?: InputMaybe<ContentComparator>;
+  /** Filters that the users the document is shared with must satisfy, at any role. The owner of a personal document is not one of them. */
+  sharedWith?: InputMaybe<UserCollectionFilter>;
   /** Conditions on the document’s short URL identifier. This differs from its UUID and title. */
   slugId?: InputMaybe<StringComparator>;
   /** Conditions on the team directly associated with the document. Use null: true when no team is set on the document. */
@@ -13769,6 +13808,8 @@ export type NullableIssueFilter = {
   triageTime?: InputMaybe<NullableDurationComparator>;
   /** Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage. */
   triagedAt?: InputMaybe<NullableDateComparator>;
+  /** Conditions on the team whose triage the issue last left. It stays set when the issue later moves to another team. Use null: true for issues without a recorded team, including issues triaged before the team was recorded. */
+  triagedFromTeam?: InputMaybe<NullableTeamFilter>;
   /** Filters by the last meaningful update time. Some background changes do not advance it. Use `gte` and `lt` together to select a time window. */
   updatedAt?: InputMaybe<DateComparator>;
 };
@@ -15119,6 +15160,7 @@ export enum OtherNotificationType {
   PullRequestCommentMention = "pullRequestCommentMention",
   PullRequestCommented = "pullRequestCommented",
   PullRequestMention = "pullRequestMention",
+  PullRequestReminder = "pullRequestReminder",
   PullRequestRemovedFromMergeQueue = "pullRequestRemovedFromMergeQueue",
   PullRequestReviewRequested = "pullRequestReviewRequested",
   PullRequestReviewRerequested = "pullRequestReviewRerequested",
@@ -20383,7 +20425,7 @@ export type ReleaseStageConnection = {
   pageInfo: PageInfo;
 };
 
-/** The stage name, display color, type, and position within a pipeline. Custom stages use the started type. Other types use the pipeline’s standard names and colors; only started stages can be frozen. */
+/** The stage name, display color, type, and position within a pipeline. Custom stages use the started type. Other types use the pipeline’s standard names and colors; only started stages can be frozen. Continuous pipelines accept only the completed stage. */
 export type ReleaseStageCreateInput = {
   /** The UI color of the stage as a HEX string. */
   color: Scalars["String"];
@@ -21480,6 +21522,30 @@ export type Subscription = {
   workflowStateCreated: WorkflowState;
   /** Triggered when a workflow state is updated */
   workflowStateUpdated: WorkflowState;
+};
+
+export type SubscriptionDocumentArchivedArgs = {
+  filter?: InputMaybe<DocumentSubscriptionFilter>;
+};
+
+export type SubscriptionDocumentContentCreatedArgs = {
+  filter?: InputMaybe<DocumentContentSubscriptionFilter>;
+};
+
+export type SubscriptionDocumentContentUpdatedArgs = {
+  filter?: InputMaybe<DocumentContentSubscriptionFilter>;
+};
+
+export type SubscriptionDocumentCreatedArgs = {
+  filter?: InputMaybe<DocumentSubscriptionFilter>;
+};
+
+export type SubscriptionDocumentUnarchivedArgs = {
+  filter?: InputMaybe<DocumentSubscriptionFilter>;
+};
+
+export type SubscriptionDocumentUpdatedArgs = {
+  filter?: InputMaybe<DocumentSubscriptionFilter>;
 };
 
 export type SubscriptionIssueCreatedArgs = {
@@ -23676,6 +23742,7 @@ export type UserFilter = {
 
 /** The types of flags that the user can have. */
 export enum UserFlagType {
+  AddToChatShortcutUsed = "addToChatShortcutUsed",
   AgentExamplesDismissed = "agentExamplesDismissed",
   AgentHomeHeadlineSeen = "agentHomeHeadlineSeen",
   AgentHomePageNotice = "agentHomePageNotice",
@@ -23741,6 +23808,7 @@ export enum UserFlagType {
   TryRoadmapsDismissed = "tryRoadmapsDismissed",
   TryTriageDismissed = "tryTriageDismissed",
   UpdatedSlackThreadSyncIntegration = "updatedSlackThreadSyncIntegration",
+  WorkbenchConnectDeviceDismissed = "workbenchConnectDeviceDismissed",
   WorkspaceSetupCompletedHidden = "workspaceSetupCompletedHidden",
 }
 
@@ -25883,6 +25951,11 @@ export type DocumentFragment = { __typename: "Document" } & Pick<
     creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
     updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
     personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+    sharedWith: Array<
+      { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+          user: { __typename?: "User" } & Pick<User, "id">;
+        }
+    >;
   };
 
 export type DocumentSearchResultFragment = { __typename: "DocumentSearchResult" } & Pick<
@@ -25941,6 +26014,11 @@ export type DocumentSearchResultFragment = { __typename: "DocumentSearchResult" 
     creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
     updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
     personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+    sharedWith: Array<
+      { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+          user: { __typename?: "User" } & Pick<User, "id">;
+        }
+    >;
   };
 
 export type FacetFragment = { __typename: "Facet" } & Pick<
@@ -27338,6 +27416,11 @@ export type DocumentSearchPayloadFragment = { __typename: "DocumentSearchPayload
           creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
           updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
           personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          sharedWith: Array<
+            { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+                user: { __typename?: "User" } & Pick<User, "id">;
+              }
+          >;
         }
     >;
   };
@@ -28996,6 +29079,11 @@ export type DocumentConnectionFragment = { __typename: "DocumentConnection" } & 
         creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
         updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
         personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+        sharedWith: Array<
+          { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+              user: { __typename?: "User" } & Pick<User, "id">;
+            }
+        >;
       }
   >;
 };
@@ -34702,6 +34790,10 @@ export type UsageSessionSpendFragment = { __typename: "UsageSessionSpend" } & Pi
     issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
     team?: Maybe<{ __typename?: "Team" } & Pick<Team, "id">>;
     user?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+  };
+
+export type DocumentSharedUserFragment = { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+    user: { __typename?: "User" } & Pick<User, "id">;
   };
 
 export type UserSettingsFragment = { __typename: "UserSettings" } & Pick<
@@ -49977,6 +50069,11 @@ export type AttachmentIssue_DocumentsQuery = { __typename?: "Query" } & {
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            sharedWith: Array<
+              { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+                  user: { __typename?: "User" } & Pick<User, "id">;
+                }
+            >;
           }
       >;
     };
@@ -56127,6 +56224,11 @@ export type DocumentQuery = { __typename?: "Query" } & {
       creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
       updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
       personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+      sharedWith: Array<
+        { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+            user: { __typename?: "User" } & Pick<User, "id">;
+          }
+      >;
     };
 };
 
@@ -56414,6 +56516,11 @@ export type DocumentsQuery = { __typename?: "Query" } & {
           creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
           updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
           personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+          sharedWith: Array<
+            { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+                user: { __typename?: "User" } & Pick<User, "id">;
+              }
+          >;
         }
     >;
   };
@@ -57870,6 +57977,11 @@ export type Initiative_DocumentsQuery = { __typename?: "Query" } & {
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            sharedWith: Array<
+              { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+                  user: { __typename?: "User" } & Pick<User, "id">;
+                }
+            >;
           }
       >;
     };
@@ -59537,6 +59649,11 @@ export type Issue_DocumentsQuery = { __typename?: "Query" } & {
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            sharedWith: Array<
+              { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+                  user: { __typename?: "User" } & Pick<User, "id">;
+                }
+            >;
           }
       >;
     };
@@ -61668,6 +61785,11 @@ export type IssueVcsBranchSearch_DocumentsQuery = { __typename?: "Query" } & {
               creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
               updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
               personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+              sharedWith: Array<
+                { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+                    user: { __typename?: "User" } & Pick<User, "id">;
+                  }
+              >;
             }
         >;
       };
@@ -65541,6 +65663,11 @@ export type Project_DocumentsQuery = { __typename?: "Query" } & {
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            sharedWith: Array<
+              { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+                  user: { __typename?: "User" } & Pick<User, "id">;
+                }
+            >;
           }
       >;
     };
@@ -67607,6 +67734,11 @@ export type Release_DocumentsQuery = { __typename?: "Query" } & {
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            sharedWith: Array<
+              { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+                  user: { __typename?: "User" } & Pick<User, "id">;
+                }
+            >;
           }
       >;
     };
@@ -68931,6 +69063,11 @@ export type SearchDocumentsQuery = { __typename?: "Query" } & {
             creator?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             updatedBy?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
             personalUser?: Maybe<{ __typename?: "User" } & Pick<User, "id">>;
+            sharedWith: Array<
+              { __typename: "DocumentSharedUser" } & Pick<DocumentSharedUser, "role"> & {
+                  user: { __typename?: "User" } & Pick<User, "id">;
+                }
+            >;
           }
       >;
     };
@@ -86996,6 +87133,18 @@ export const TeamPinnedResourceFragmentDoc = /*#__PURE__*/ new TypedDocumentStri
 }`,
   { fragmentName: "TeamPinnedResource" }
 ) as unknown as TypedDocumentString<TeamPinnedResourceFragment, unknown>;
+export const DocumentSharedUserFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
+}
+    `,
+  { fragmentName: "DocumentSharedUser" }
+) as unknown as TypedDocumentString<DocumentSharedUserFragment, unknown>;
 export const DocumentSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment DocumentSearchResult on DocumentSearchResult {
@@ -87050,6 +87199,9 @@ export const DocumentSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentSt
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -87077,6 +87229,13 @@ export const DocumentSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentSt
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment TeamPinnedResource on TeamPinnedResource {
   __typename
@@ -87175,6 +87334,9 @@ export const DocumentSearchPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentS
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -87202,6 +87364,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment ArchiveResponse on ArchiveResponse {
   __typename
@@ -91291,6 +91460,9 @@ export const DocumentFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -91317,6 +91489,13 @@ export const DocumentFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment TeamPinnedResource on TeamPinnedResource {
   __typename
@@ -91411,6 +91590,9 @@ export const DocumentConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentStri
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -91437,6 +91619,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment PageInfo on PageInfo {
   __typename
@@ -117618,6 +117807,9 @@ export const AttachmentIssue_DocumentsDocument = /*#__PURE__*/ new TypedDocument
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -117653,6 +117845,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment PageInfo on PageInfo {
   __typename
@@ -123928,6 +124127,9 @@ export const DocumentDocument = /*#__PURE__*/ new TypedDocumentString(`
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -123954,6 +124156,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment TeamPinnedResource on TeamPinnedResource {
   __typename
@@ -124379,6 +124588,9 @@ export const DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -124414,6 +124626,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment PageInfo on PageInfo {
   __typename
@@ -126665,6 +126884,9 @@ export const Initiative_DocumentsDocument = /*#__PURE__*/ new TypedDocumentStrin
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -126700,6 +126922,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment PageInfo on PageInfo {
   __typename
@@ -129283,6 +129512,9 @@ export const Issue_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -129318,6 +129550,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment PageInfo on PageInfo {
   __typename
@@ -132298,6 +132537,9 @@ export const IssueVcsBranchSearch_DocumentsDocument = /*#__PURE__*/ new TypedDoc
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -132333,6 +132575,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment PageInfo on PageInfo {
   __typename
@@ -138102,6 +138351,9 @@ export const Project_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -138137,6 +138389,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment PageInfo on PageInfo {
   __typename
@@ -141332,6 +141591,9 @@ export const Release_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -141367,6 +141629,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment PageInfo on PageInfo {
   __typename
@@ -143400,6 +143669,9 @@ export const SearchDocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   personalUser {
     id
   }
+  sharedWith {
+    ...DocumentSharedUser
+  }
   trashed
   slugId
   workspaceAccess
@@ -143440,6 +143712,13 @@ fragment TeamResourceSection on TeamResourceSection {
   archivedAt
   updatedAt
   isDefault
+}
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  user {
+    id
+  }
+  role
 }
 fragment ArchiveResponse on ArchiveResponse {
   __typename

@@ -532,6 +532,10 @@ fragment Document on Document {
   personalUser {
     id
   }
+  # The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed.
+  sharedWith {
+    ...DocumentSharedUser
+  }
   # True if the document is in the trash; null otherwise. Trashed documents are archived and can be restored.
   trashed
   # Unique short identifier used in the document’s URL.
@@ -625,6 +629,10 @@ fragment DocumentSearchResult on DocumentSearchResult {
   # The user whose personal space holds the document, who owns and manages it. Null if the document belongs to a different parent entity type.
   personalUser {
     id
+  }
+  # The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed.
+  sharedWith {
+    ...DocumentSharedUser
   }
   # True if the document is in the trash; null otherwise. Trashed documents are archived and can be restored.
   trashed
@@ -5721,6 +5729,17 @@ fragment UsageSessionSpend on UsageSessionSpend {
   lastActivityAt
   # When the session started. Can be before the period start.
   startedAt
+}
+
+# A user a document is shared with, and their role on it.
+fragment DocumentSharedUser on DocumentSharedUser {
+  __typename
+  # The user the document is shared with.
+  user {
+    id
+  }
+  # What the user can do with the document.
+  role
 }
 
 # A user’s preferences for notifications and the Linear app within a workspace. Channel preferences
@@ -10944,7 +10963,7 @@ fragment AgentSkill on AgentSkill {
   archivedAt
   # When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp.
   updatedAt
-  # Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it.
+  # Whether a skill without a team is shared across the workspace. When false and teamId is null, only the owner can use it. Has no effect on team skills, which everyone with access to the team can use.
   shared
 }
 
@@ -24741,9 +24760,10 @@ mutation archiveReleaseStage(
     ...ReleaseStageArchivePayload
   }
 }
-# Creates a new release stage in a pipeline. Non-started stages must use default names and colors and
-# are unique by type; creating a canonical duplicate returns the existing stage. Started stages can
-# optionally be frozen, but at least one non-frozen started stage must remain.
+# Creates a new release stage in a pipeline. Continuous pipelines accept only the completed stage.
+# Non-started stages must use default names and colors and are unique by type; creating a canonical
+# duplicate returns the existing stage. Started stages can optionally be frozen, but at least one
+# non-frozen started stage must remain.
 mutation createReleaseStage(
   # The ReleaseStage object to create.
   $input: ReleaseStageCreateInput!
@@ -24752,7 +24772,7 @@ mutation createReleaseStage(
     ...ReleaseStagePayload
   }
 }
-# Unarchives a release stage.
+# Unarchives a release stage. Continuous pipelines accept only the completed stage.
 mutation unarchiveReleaseStage(
   # The identifier of the release stage to unarchive.
   $id: String!
