@@ -14,7 +14,7 @@ interface PivotalIssueType {
   Type: PivotalStoryType;
   Estimate: string;
   "Current State": string;
-  "Created at": Date;
+  "Created at": string;
   "Accepted at": Date;
   Deadline: string;
   "Requested By": string;
@@ -90,7 +90,7 @@ export class PivotalCsvImporter implements Importer {
 
       const labels = tags.filter(tag => !!tag);
 
-      const createdAt = row["Created at"];
+      const createdAt = row["Created at"] ? new Date(row["Created at"]) : undefined;
 
       importData.issues.push({
         title,
