@@ -173,7 +173,7 @@ export function printConnection(): string {
         if (this.${Sdk.PAGEINFO_NAME}) {
           ${printSet(
             `this.${Sdk.PAGEINFO_NAME}.endCursor`,
-            `${Sdk.PAGEINFO_NAME}?.endCursor ?? this.${Sdk.PAGEINFO_NAME}.startCursor`
+            `${Sdk.PAGEINFO_NAME}?.endCursor ?? this.${Sdk.PAGEINFO_NAME}.endCursor`
           )}
           ${printSet(
             `this.${Sdk.PAGEINFO_NAME}.hasNextPage`,

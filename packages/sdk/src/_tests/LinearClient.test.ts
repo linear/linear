@@ -61,6 +61,39 @@ describe("LinearClient", () => {
     expect(response).toEqual(expect.objectContaining({ id: "viewerId" }));
   });
 
+  it("retains the last issue cursor when fetchNext receives an empty page", async () => {
+    const issue = (id: string) => ({ id, reactions: [], sharedAccess: { isShared: false, sharedWithUsers: [] } });
+    const fetch = vi.fn<typeof globalThis.fetch>();
+    fetch
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            issues: {
+              nodes: [issue("issue-1"), issue("issue-2")],
+              pageInfo: { startCursor: "c1", endCursor: "c2", hasNextPage: true, hasPreviousPage: false },
+            },
+          },
+        })
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          data: {
+            issues: {
+              nodes: [],
+              pageInfo: { startCursor: null, endCursor: null, hasNextPage: false, hasPreviousPage: true },
+            },
+          },
+        })
+      );
+    const client = new LinearClient({ apiKey: MOCK_API_KEY, fetch });
+    const issues = await client.issues({ first: 2 });
+
+    await issues.fetchNext();
+
+    expect(issues.nodes.map(node => node.id)).toEqual(["issue-1", "issue-2"]);
+    expect(issues.pageInfo).toMatchObject({ startCursor: "c1", endCursor: "c2", hasNextPage: false });
+  });
+
   it("supports overriding headers", async () => {
     const client = new LinearClient({ apiKey: MOCK_API_KEY, apiUrl: ctx.url, headers: { user: "asd" } });
     const response = await client.viewer;
