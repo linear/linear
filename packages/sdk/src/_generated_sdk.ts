@@ -113,7 +113,7 @@ export class Connection<Node> extends LinearConnection<Node> {
   /** Update the pagination end cursor */
   private _appendPageInfo(pageInfo?: PageInfo) {
     if (this.pageInfo) {
-      this.pageInfo.endCursor = pageInfo?.endCursor ?? this.pageInfo.startCursor;
+      this.pageInfo.endCursor = pageInfo?.endCursor ?? this.pageInfo.endCursor;
       this.pageInfo.hasNextPage = pageInfo?.hasNextPage ?? this.pageInfo.hasNextPage;
     }
   }
