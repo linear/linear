@@ -2547,7 +2547,7 @@
       {
         "kind": "INPUT_OBJECT",
         "name": "AgentSessionCreateOnIssue",
-        "description": "Starts your agent on an issue and creates a comment thread for the session. Supply the issue UUID or identifier, such as ENG-123. You can include labeled links to the agent’s work outside Linear.",
+        "description": "Starts your agent on an issue without creating a comment thread. Supply the issue UUID or identifier, such as ENG-123. You can include labeled links to the agent’s work outside Linear.",
         "fields": null,
         "inputFields": [
           {
@@ -3678,6 +3678,30 @@
                 "name": "String",
                 "ofType": null
               }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "pullRequest",
+            "description": "The pull request this agent session is anchored to, when started from a pull request. Present only in agent session event webhooks, and only when the receiving agent can read the pull request.",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "PullRequestChildWebhookPayload",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "pullRequestId",
+            "description": "The ID of the pull request this agent session is anchored to, when started from a pull request.",
+            "args": [],
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
             },
             "isDeprecated": false,
             "deprecationReason": null
@@ -9506,6 +9530,18 @@
             "type": {
               "kind": "OBJECT",
               "name": "User",
+              "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "sourceActor",
+            "description": "The integration, application, or automation the comment came through. Unlike botActor, this is also set when a Linear user is credited with the comment, such as a comment written through Linear MCP or synced from Slack. Null when a user wrote the comment directly in Linear.",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "ActorBot",
               "ofType": null
             },
             "isDeprecated": false,
@@ -22003,6 +22039,30 @@
             "deprecationReason": null
           },
           {
+            "name": "headings",
+            "description": "The headings in the document's content, in document order, each with a link that opens the document at that heading. Use these links to link to a section of the document. A link keeps working when someone edits the heading in the editor, but changing a heading's text through a Markdown content update gives it a new link. Empty when the document has no headings.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "OBJECT",
+                    "name": "DocumentHeading",
+                    "ofType": null
+                  }
+                }
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "hiddenAt",
             "description": "The time the document was hidden from its default resource view. Null when it is not hidden. Hiding is separate from trashing or archiving and does not remove the document’s content.",
             "args": [],
@@ -24102,6 +24162,65 @@
       },
       {
         "kind": "OBJECT",
+        "name": "DocumentHeading",
+        "description": "A heading in a document, with a link that opens the document at that heading.",
+        "fields": [
+          {
+            "name": "level",
+            "description": "The heading's level, from 1 for the largest heading to 6 for the smallest.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "Int",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "title",
+            "description": "The heading's text.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "url",
+            "description": "A link that opens the document at this heading. It is the same link that the heading's Copy link action gives.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
         "name": "DocumentNotification",
         "description": "A notification related to a document, such as comments, mentions, content changes, or document lifecycle events.",
         "fields": [
@@ -24774,6 +24893,30 @@
               "kind": "ENUM",
               "name": "DocumentShareRole",
               "ofType": null
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "headings",
+            "description": "The headings in the document's content, in document order, each with a link that opens the document at that heading. Use these links to link to a section of the document. A link keeps working when someone edits the heading in the editor, but changing a heading's text through a Markdown content update gives it a new link. Empty when the document has no headings.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "LIST",
+                "name": null,
+                "ofType": {
+                  "kind": "NON_NULL",
+                  "name": null,
+                  "ofType": {
+                    "kind": "OBJECT",
+                    "name": "DocumentHeading",
+                    "ofType": null
+                  }
+                }
+              }
             },
             "isDeprecated": false,
             "deprecationReason": null
@@ -32146,7 +32289,7 @@
           },
           {
             "name": "targetBranchId",
-            "description": "The UUID of a target branch pattern. Omit or use null to create the team’s default rule for this event. A matching branch-specific rule overrides the default.",
+            "description": "The UUID of a target branch pattern. The pattern must belong to the rule’s team; to cover the same branch for several teams, create a pattern in each team. Omit or use null to create the team’s default rule for this event. A matching branch-specific rule overrides the default.",
             "type": {
               "kind": "SCALAR",
               "name": "String",
@@ -32311,7 +32454,7 @@
           },
           {
             "name": "targetBranchId",
-            "description": "The UUID of a target branch pattern. Null makes this the team’s default rule for the event; matching branch-specific rules override it. Omit to keep the current target.",
+            "description": "The UUID of a target branch pattern, which must belong to the rule’s team. Null makes this the team’s default rule for the event; matching branch-specific rules override it. Omit to keep the current target.",
             "type": {
               "kind": "SCALAR",
               "name": "String",
@@ -32974,7 +33117,7 @@
         "fields": [
           {
             "name": "lostRepositoryNames",
-            "description": "Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated.",
+            "description": "Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings or linked pull requests would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated.",
             "args": [],
             "type": {
               "kind": "LIST",
@@ -48429,6 +48572,18 @@
             "deprecationReason": null
           },
           {
+            "name": "trashed",
+            "description": "Whether the issue is in the trash. Issues that are not trashed, including archived ones, match eq: false. Trashed issues are archived, so also set includeArchived on the query to find them.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "triageTime",
             "description": "Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.",
             "type": {
@@ -50560,6 +50715,18 @@
             "deprecationReason": null
           },
           {
+            "name": "trashed",
+            "description": "Whether the issue is in the trash. Issues that are not trashed, including archived ones, match eq: false. Trashed issues are archived, so also set includeArchived on the query to find them.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "triageTime",
             "description": "Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.",
             "type": {
@@ -51312,6 +51479,18 @@
                   "ofType": null
                 }
               }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "sourceActor",
+            "description": "The integration, application, or automation the change came through. Unlike botActor, this is also set when a Linear user is credited with the change, such as a status change that GitHub automation made for the user who opened a pull request, or a change made through Linear MCP. Null when a user made the change directly.",
+            "args": [],
+            "type": {
+              "kind": "OBJECT",
+              "name": "ActorBot",
+              "ofType": null
             },
             "isDeprecated": false,
             "deprecationReason": null
@@ -58629,6 +58808,18 @@
             "deprecationReason": null
           },
           {
+            "name": "id",
+            "description": "Filter by issue ID.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "IDComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "parentId",
             "description": "Filter by parent issue ID.",
             "type": {
@@ -61114,6 +61305,147 @@
         "possibleTypes": null
       },
       {
+        "kind": "INPUT_OBJECT",
+        "name": "JiraMigrationFromJiraInput",
+        "description": "The Linear status to use when a Jira status changes.",
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "jiraStatusName",
+            "description": "The exact Jira status name.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "linearStatusId",
+            "description": "The Linear status ID. Omit or pass null to use the default status matching during import and sync.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "JiraMigrationStatusMappingInput",
+        "description": "Choose how to match statuses and optionally override individual matches in either direction. Linear issue status IDs require an existing team. For new teams, use workspace project status IDs. Each direction accepts up to 250 distinct sources.",
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "jiraToLinear",
+            "description": "Overrides from Jira to Linear. These also set the initial status of imported issues or epics. Statuses without an override use the normal import rules.",
+            "type": {
+              "kind": "LIST",
+              "name": null,
+              "ofType": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "JiraMigrationFromJiraInput",
+                  "ofType": null
+                }
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "linearToJira",
+            "description": "Overrides from Linear to Jira. Omit for no overrides in this direction.",
+            "type": {
+              "kind": "LIST",
+              "name": null,
+              "ofType": {
+                "kind": "NON_NULL",
+                "name": null,
+                "ofType": {
+                  "kind": "INPUT_OBJECT",
+                  "name": "JiraMigrationToJiraInput",
+                  "ofType": null
+                }
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "useGenerated",
+            "description": "Omit or pass null to use generated matches when enabled and available, otherwise legacy matching. Set false to force legacy matching for statuses without overrides. Set true to request generated matches explicitly. True requires generation to be available and cannot be combined with custom entries. Generation runs after linking and does not change the initial import.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "Boolean",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "INPUT_OBJECT",
+        "name": "JiraMigrationToJiraInput",
+        "description": "The Jira status to use when a Linear status changes.",
+        "fields": null,
+        "inputFields": [
+          {
+            "name": "jiraStatusName",
+            "description": "The exact Jira status name. Omit or pass null to use the default status matching during sync.",
+            "type": {
+              "kind": "SCALAR",
+              "name": "String",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "linearStatusId",
+            "description": "The Linear status ID.",
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "interfaces": null,
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
         "kind": "OBJECT",
         "name": "JiraProject",
         "description": "A Linear record of a project on a connected Jira site that has been imported, synced with a team, or both. id is the Linear UUID; externalId and key identify the project in Jira. team describes the active sync destination, while linearTeam can also identify the destination of the latest import. Projects never imported or synced are not listed.",
@@ -61971,6 +62303,30 @@
         "fields": null,
         "inputFields": [
           {
+            "name": "issueStatusMapping",
+            "description": "How to sync Jira and Linear issue statuses. Omit to keep the default matching behavior.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "JiraMigrationStatusMappingInput",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "projectStatusMapping",
+            "description": "How to sync Jira epic statuses and Linear project statuses. Omit to keep the default matching behavior.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "JiraMigrationStatusMappingInput",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "syncDirection",
             "description": "Use bidirectional to create issues from either Linear or Jira, or jiraToLinear to create issues from Jira only. Both modes sync changes to already linked issues back to Jira. The legacyJiraToLinear mode is not accepted for a new migration.",
             "type": {
@@ -62062,7 +62418,7 @@
           },
           {
             "name": "invalidOptions",
-            "description": "The project has no import and no sync, no team, a new team without an import, or not exactly one of an ID and a key.",
+            "description": "The project has invalid status mappings, no import and no sync, no team, a new team without an import, or not exactly one of an ID and a key.",
             "isDeprecated": false,
             "deprecationReason": null
           },
@@ -62973,7 +63329,7 @@
           },
           {
             "name": "agentSessionCreateOnIssue",
-            "description": "Starts an active session for your authenticated agent app and creates its comment thread on the issue. The issue must be accessible and writable. Supply its UUID or identifier, then use the returned session ID to publish progress and results with agentActivityCreate.",
+            "description": "Starts an active session for your authenticated agent app on the issue without creating a comment thread. The issue must be accessible and writable. Supply its UUID or identifier, then use the returned session ID to publish progress and results with agentActivityCreate.",
             "args": [
               {
                 "name": "input",
@@ -68812,7 +69168,7 @@
           },
           {
             "name": "integrationGithubConnect",
-            "description": "Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If replacing a connection would make repositories used by GitHub Issues sync inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require the corresponding workspace plan feature.",
+            "description": "Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If replacing a connection would make repositories used by GitHub Issues sync or pull request linking inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require the corresponding workspace plan feature.",
             "args": [
               {
                 "name": "addLinkingInstallation",
@@ -84885,6 +85241,18 @@
             "type": {
               "kind": "INPUT_OBJECT",
               "name": "StringComparator",
+              "ofType": null
+            },
+            "defaultValue": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "trashed",
+            "description": "Whether the issue is in the trash. Issues that are not trashed, including archived ones, match eq: false. Trashed issues are archived, so also set includeArchived on the query to find them.",
+            "type": {
+              "kind": "INPUT_OBJECT",
+              "name": "BooleanComparator",
               "ofType": null
             },
             "defaultValue": null,
@@ -110099,6 +110467,145 @@
           {
             "name": "url",
             "description": "The URL of the project.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          }
+        ],
+        "inputFields": null,
+        "interfaces": [],
+        "enumValues": null,
+        "possibleTypes": null
+      },
+      {
+        "kind": "OBJECT",
+        "name": "PullRequestChildWebhookPayload",
+        "description": "Certain properties of a pull request.",
+        "fields": [
+          {
+            "name": "appUrl",
+            "description": "The URL of the pull request in Linear.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "id",
+            "description": "The ID of the pull request.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "number",
+            "description": "The number of the pull request in its repository.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "Float",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "repository",
+            "description": "The full path of the repository that contains the pull request on the hosting provider, such as 'linear/linear-app'.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "sourceBranch",
+            "description": "The source (head) branch of the pull request that contains the proposed changes.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "targetBranch",
+            "description": "The target (base) branch that the pull request will be merged into.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "title",
+            "description": "The title of the pull request.",
+            "args": [],
+            "type": {
+              "kind": "NON_NULL",
+              "name": null,
+              "ofType": {
+                "kind": "SCALAR",
+                "name": "String",
+                "ofType": null
+              }
+            },
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
+            "name": "url",
+            "description": "The URL of the pull request on the hosting provider.",
             "args": [],
             "type": {
               "kind": "NON_NULL",
@@ -147507,6 +148014,12 @@
         "interfaces": null,
         "enumValues": [
           {
+            "name": "activityDisplayOptionsToastSeen",
+            "description": null,
+            "isDeprecated": false,
+            "deprecationReason": null
+          },
+          {
             "name": "addToChatShortcutUsed",
             "description": null,
             "isDeprecated": false,
@@ -151595,7 +152108,7 @@
           },
           {
             "name": "issueGrouping",
-            "description": "The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.",
+            "description": "The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.",
             "args": [],
             "type": {
               "kind": "SCALAR",
@@ -151631,7 +152144,7 @@
           },
           {
             "name": "issueSubGrouping",
-            "description": "The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.",
+            "description": "The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.",
             "args": [],
             "type": {
               "kind": "SCALAR",

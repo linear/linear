@@ -770,7 +770,7 @@ input AgentSessionCreateOnComment {
 }
 
 """
-Starts your agent on an issue and creates a comment thread for the session. Supply the issue UUID or identifier, such as ENG-123. You can include labeled links to the agent’s work outside Linear.
+Starts your agent on an issue without creating a comment thread. Supply the issue UUID or identifier, such as ENG-123. You can include labeled links to the agent’s work outside Linear.
 """
 input AgentSessionCreateOnIssue {
   """
@@ -1099,6 +1099,14 @@ type AgentSessionWebhookPayload {
   The ID of the organization that the agent session belongs to.
   """
   organizationId: String!
+  """
+  The pull request this agent session is anchored to, when started from a pull request. Present only in agent session event webhooks, and only when the receiving agent can read the pull request.
+  """
+  pullRequest: PullRequestChildWebhookPayload
+  """
+  The ID of the pull request this agent session is anchored to, when started from a pull request.
+  """
+  pullRequestId: String
   """
   The ID of the comment that this agent session was spawned from, if from a different thread.
   """
@@ -2815,6 +2823,10 @@ type Comment implements Node {
   The user who resolved the thread. Null if unresolved, this is a reply, or the user was deleted.
   """
   resolvingUser: User
+  """
+  The integration, application, or automation the comment came through. Unlike botActor, this is also set when a Linear user is credited with the comment, such as a comment written through Linear MCP or synced from Slack. Null when a user wrote the comment directly in Linear.
+  """
+  sourceActor: ActorBot
   """
   The external services the comment is synced with.
   """
@@ -6656,6 +6668,10 @@ type Document implements Node {
   """
   generalAccess: DocumentShareRole
   """
+  The headings in the document's content, in document order, each with a link that opens the document at that heading. Use these links to link to a section of the document. A link keeps working when someone edits the heading in the editor, but changing a heading's text through a Markdown content update gives it a new link. Empty when the document has no headings.
+  """
+  headings: [DocumentHeading!]!
+  """
   The time the document was hidden from its default resource view. Null when it is not hidden. Hiding is separate from trashing or archiving and does not remove the document’s content.
   """
   hiddenAt: DateTime
@@ -7297,6 +7313,24 @@ input DocumentFilter {
 }
 
 """
+A heading in a document, with a link that opens the document at that heading.
+"""
+type DocumentHeading {
+  """
+  The heading's level, from 1 for the largest heading to 6 for the smallest.
+  """
+  level: Int!
+  """
+  The heading's text.
+  """
+  title: String!
+  """
+  A link that opens the document at this heading. It is the same link that the heading's Copy link action gives.
+  """
+  url: String!
+}
+
+"""
 A notification related to a document, such as comments, mentions, content changes, or document lifecycle events.
 """
 type DocumentNotification implements Entity & Node & Notification {
@@ -7501,6 +7535,10 @@ type DocumentSearchResult implements Node {
   What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access.
   """
   generalAccess: DocumentShareRole
+  """
+  The headings in the document's content, in document order, each with a link that opens the document at that heading. Use these links to link to a section of the document. A link keeps working when someone edits the heading in the editor, but changing a heading's text through a Markdown content update gives it a new link. Empty when the document has no headings.
+  """
+  headings: [DocumentHeading!]!
   """
   The time the document was hidden from its default resource view. Null when it is not hidden. Hiding is separate from trashing or archiving and does not remove the document’s content.
   """
@@ -9760,7 +9798,7 @@ input GitAutomationStateCreateInput {
   """
   stateId: String
   """
-  The UUID of a target branch pattern. Omit or use null to create the team’s default rule for this event. A matching branch-specific rule overrides the default.
+  The UUID of a target branch pattern. The pattern must belong to the rule’s team; to cover the same branch for several teams, create a pattern in each team. Omit or use null to create the team’s default rule for this event. A matching branch-specific rule overrides the default.
   """
   targetBranchId: String
   """
@@ -9814,7 +9852,7 @@ input GitAutomationStateUpdateInput {
   """
   stateId: String
   """
-  The UUID of a target branch pattern. Null makes this the team’s default rule for the event; matching branch-specific rules override it. Omit to keep the current target.
+  The UUID of a target branch pattern, which must belong to the rule’s team. Null makes this the team’s default rule for the event; matching branch-specific rules override it. Omit to keep the current target.
   """
   targetBranchId: String
 }
@@ -10022,7 +10060,7 @@ GitHub-specific details that some integration mutations may return alongside the
 """
 type GitHubIntegrationConnectDetails {
   """
-  Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated.
+  Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings or linked pull requests would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated.
   """
   lostRepositoryNames: [String!]
 }
@@ -14777,6 +14815,10 @@ input IssueCollectionFilter {
   """
   title: StringComparator
   """
+  Whether the issue is in the trash. Issues that are not trashed, including archived ones, match eq: false. Trashed issues are archived, so also set includeArchived on the query to find them.
+  """
+  trashed: BooleanComparator
+  """
   Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.
   """
   triageTime: NullableDurationComparator
@@ -15446,6 +15488,10 @@ input IssueFilter {
   """
   title: StringComparator
   """
+  Whether the issue is in the trash. Issues that are not trashed, including archived ones, match eq: false. Trashed issues are archived, so also set includeArchived on the query to find them.
+  """
+  trashed: BooleanComparator
+  """
   Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.
   """
   triageTime: NullableDurationComparator
@@ -15669,6 +15715,10 @@ type IssueHistory implements Node {
   The label records removed by this change, where they are still available. Use removedLabelIds if you need the recorded identifiers even after a label is deleted.
   """
   removedLabels: [IssueLabel!]
+  """
+  The integration, application, or automation the change came through. Unlike botActor, this is also set when a Linear user is credited with the change, such as a status change that GitHub automation made for the user who opened a pull request, or a change made through Linear MCP. Null when a user made the change directly.
+  """
+  sourceActor: ActorBot
   """
   The assignee after this change. Null when the assignment was cleared, the property did not change, or the recorded resource is no longer available to you.
   """
@@ -17918,6 +17968,10 @@ input IssueSubscriptionFilter {
   """
   assigneeId: IDComparator
   """
+  Filter by issue ID.
+  """
+  id: IDComparator
+  """
   Filter by parent issue ID.
   """
   parentId: IDComparator
@@ -18663,6 +18717,52 @@ JSON embedded directly in the response, with no extra decoding needed. Inputs ac
 scalar JSONObject
 
 """
+The Linear status to use when a Jira status changes.
+"""
+input JiraMigrationFromJiraInput {
+  """
+  The exact Jira status name.
+  """
+  jiraStatusName: String!
+  """
+  The Linear status ID. Omit or pass null to use the default status matching during import and sync.
+  """
+  linearStatusId: String
+}
+
+"""
+Choose how to match statuses and optionally override individual matches in either direction. Linear issue status IDs require an existing team. For new teams, use workspace project status IDs. Each direction accepts up to 250 distinct sources.
+"""
+input JiraMigrationStatusMappingInput {
+  """
+  Overrides from Jira to Linear. These also set the initial status of imported issues or epics. Statuses without an override use the normal import rules.
+  """
+  jiraToLinear: [JiraMigrationFromJiraInput!]
+  """
+  Overrides from Linear to Jira. Omit for no overrides in this direction.
+  """
+  linearToJira: [JiraMigrationToJiraInput!]
+  """
+  Omit or pass null to use generated matches when enabled and available, otherwise legacy matching. Set false to force legacy matching for statuses without overrides. Set true to request generated matches explicitly. True requires generation to be available and cannot be combined with custom entries. Generation runs after linking and does not change the initial import.
+  """
+  useGenerated: Boolean
+}
+
+"""
+The Jira status to use when a Linear status changes.
+"""
+input JiraMigrationToJiraInput {
+  """
+  The exact Jira status name. Omit or pass null to use the default status matching during sync.
+  """
+  jiraStatusName: String
+  """
+  The Linear status ID.
+  """
+  linearStatusId: String!
+}
+
+"""
 A Linear record of a project on a connected Jira site that has been imported, synced with a team, or both. id is the Linear UUID; externalId and key identify the project in Jira. team describes the active sync destination, while linearTeam can also identify the destination of the latest import. Projects never imported or synced are not listed.
 """
 type JiraProject implements Node {
@@ -18937,6 +19037,14 @@ How a Jira project syncs with its team.
 """
 input JiraProjectMigrateSyncInput {
   """
+  How to sync Jira and Linear issue statuses. Omit to keep the default matching behavior.
+  """
+  issueStatusMapping: JiraMigrationStatusMappingInput
+  """
+  How to sync Jira epic statuses and Linear project statuses. Omit to keep the default matching behavior.
+  """
+  projectStatusMapping: JiraMigrationStatusMappingInput
+  """
   Use bidirectional to create issues from either Linear or Jira, or jiraToLinear to create issues from Jira only. Both modes sync changes to already linked issues back to Jira. The legacyJiraToLinear mode is not accepted for a new migration.
   """
   syncDirection: JiraSyncDirection!
@@ -18973,7 +19081,7 @@ enum JiraProjectMigrationErrorCode {
   """
   invalidJql
   """
-  The project has no import and no sync, no team, a new team without an import, or not exactly one of an ID and a key.
+  The project has invalid status mappings, no import and no sync, no team, a new team without an import, or not exactly one of an ID and a key.
   """
   invalidOptions
   """
@@ -19330,7 +19438,7 @@ type Mutation {
     input: AgentSessionCreateOnComment!
   ): AgentSessionPayload!
   """
-  Starts an active session for your authenticated agent app and creates its comment thread on the issue. The issue must be accessible and writable. Supply its UUID or identifier, then use the returned session ID to publish progress and results with agentActivityCreate.
+  Starts an active session for your authenticated agent app on the issue without creating a comment thread. The issue must be accessible and writable. Supply its UUID or identifier, then use the returned session ID to publish progress and results with agentActivityCreate.
   """
   agentSessionCreateOnIssue(
     """
@@ -20945,7 +21053,7 @@ type Mutation {
   """
   integrationGithubCommitCreate: GitHubCommitIntegrationPayload!
   """
-  Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If replacing a connection would make repositories used by GitHub Issues sync inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require the corresponding workspace plan feature.
+  Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If replacing a connection would make repositories used by GitHub Issues sync or pull request linking inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require the corresponding workspace plan feature.
   """
   integrationGithubConnect(
     """
@@ -25329,6 +25437,10 @@ input NullableIssueFilter {
   Conditions on the issue title. This does not search descriptions or comments.
   """
   title: StringComparator
+  """
+  Whether the issue is in the trash. Issues that are not trashed, including archived ones, match eq: false. Trashed issues are archived, so also set includeArchived on the query to find them.
+  """
+  trashed: BooleanComparator
   """
   Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds.
   """
@@ -32938,6 +33050,44 @@ type ProjectWebhookPayload {
   updatedAt: String!
   """
   The URL of the project.
+  """
+  url: String!
+}
+
+"""
+Certain properties of a pull request.
+"""
+type PullRequestChildWebhookPayload {
+  """
+  The URL of the pull request in Linear.
+  """
+  appUrl: String!
+  """
+  The ID of the pull request.
+  """
+  id: String!
+  """
+  The number of the pull request in its repository.
+  """
+  number: Float!
+  """
+  The full path of the repository that contains the pull request on the hosting provider, such as 'linear/linear-app'.
+  """
+  repository: String!
+  """
+  The source (head) branch of the pull request that contains the proposed changes.
+  """
+  sourceBranch: String!
+  """
+  The target (base) branch that the pull request will be merged into.
+  """
+  targetBranch: String!
+  """
+  The title of the pull request.
+  """
+  title: String!
+  """
+  The URL of the pull request on the hosting provider.
   """
   url: String!
 }
@@ -44337,6 +44487,7 @@ input UserFilter {
 The types of flags that the user can have.
 """
 enum UserFlagType {
+  activityDisplayOptionsToastSeen
   addToChatShortcutUsed
   agentExamplesDismissed
   agentHomeHeadlineSeen
@@ -45548,7 +45699,7 @@ type ViewPreferencesValues {
   """
   initiativesViewOrdering: String
   """
-  The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.
+  The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.
   """
   issueGrouping: String
   """
@@ -45560,7 +45711,7 @@ type ViewPreferencesValues {
   """
   issueNesting: String
   """
-  The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.
+  The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.
   """
   issueSubGrouping: String
   """

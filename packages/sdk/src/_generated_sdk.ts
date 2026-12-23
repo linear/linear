@@ -1001,6 +1001,7 @@ export class AgentSessionWebhookPayload {
     this.id = data.id;
     this.issueId = data.issueId ?? undefined;
     this.organizationId = data.organizationId;
+    this.pullRequestId = data.pullRequestId ?? undefined;
     this.sourceCommentId = data.sourceCommentId ?? undefined;
     this.sourceMetadata = data.sourceMetadata ?? undefined;
     this.startedAt = data.startedAt ?? undefined;
@@ -1012,6 +1013,7 @@ export class AgentSessionWebhookPayload {
     this.comment = data.comment ? new CommentChildWebhookPayload(data.comment) : undefined;
     this.creator = data.creator ? new UserChildWebhookPayload(data.creator) : undefined;
     this.issue = data.issue ? new IssueWithDescriptionChildWebhookPayload(data.issue) : undefined;
+    this.pullRequest = data.pullRequest ? new PullRequestChildWebhookPayload(data.pullRequest) : undefined;
   }
 
   /** The ID of the agent that the agent session belongs to. */
@@ -1032,6 +1034,8 @@ export class AgentSessionWebhookPayload {
   public issueId?: string | null;
   /** The ID of the organization that the agent session belongs to. */
   public organizationId: string;
+  /** The ID of the pull request this agent session is anchored to, when started from a pull request. */
+  public pullRequestId?: string | null;
   /** The ID of the comment that this agent session was spawned from, if from a different thread. */
   public sourceCommentId?: string | null;
   /** Metadata about the external source that created this agent session. */
@@ -1054,6 +1058,8 @@ export class AgentSessionWebhookPayload {
   public creator?: UserChildWebhookPayload | null;
   /** The issue this agent session is associated with. */
   public issue?: IssueWithDescriptionChildWebhookPayload | null;
+  /** The pull request this agent session is anchored to, when started from a pull request. Present only in agent session event webhooks, and only when the receiving agent can read the pull request. */
+  public pullRequest?: PullRequestChildWebhookPayload | null;
 }
 /**
  * Reusable instructions that guide the Linear Agent when a user selects the skill. body contains the instructions, while title, icon, and color identify the skill in Linear. A skill may be personal, shared with a team, or shared with the workspace. Teams can inherit skills from a parent team; edit the source skill to change inherited copies.
@@ -2130,6 +2136,7 @@ export class Comment extends Request {
     this.botActor = data.botActor ? new ActorBot(request, data.botActor) : undefined;
     this.documentContent = data.documentContent ? new DocumentContent(request, data.documentContent) : undefined;
     this.externalThread = data.externalThread ? new SyncedExternalThread(request, data.externalThread) : undefined;
+    this.sourceActor = data.sourceActor ? new ActorBot(request, data.sourceActor) : undefined;
     this.reactions = data.reactions.map(node => new Reaction(request, node));
     this.syncedWith = data.syncedWith ? data.syncedWith.map(node => new ExternalEntityInfo(request, node)) : undefined;
     this._agentSession = data.agentSession ?? undefined;
@@ -2192,6 +2199,8 @@ export class Comment extends Request {
   public documentContent?: DocumentContent | null;
   /** The external discussion synced with this root comment. Null for replies and unsynced comments. */
   public externalThread?: SyncedExternalThread | null;
+  /** The integration, application, or automation the comment came through. Unlike botActor, this is also set when a Linear user is credited with the comment, such as a comment written through Linear MCP or synced from Slack. Null when a user wrote the comment directly in Linear. */
+  public sourceActor?: ActorBot | null;
   /** The earliest agent session associated with this comment. Null if none exists. */
   public get agentSession(): LinearFetch<AgentSession> | undefined {
     return this._agentSession?.id ? new AgentSessionQuery(this._request).fetch(this._agentSession?.id) : undefined;
@@ -4543,6 +4552,7 @@ export class Document extends Request {
     this.trashed = data.trashed ?? undefined;
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
     this.url = data.url;
+    this.headings = data.headings.map(node => new DocumentHeading(request, node));
     this.sharedWith = data.sharedWith.map(node => new DocumentSharedUser(request, node));
     this.teamPinnedResources = data.teamPinnedResources.map(node => new TeamPinnedResource(request, node));
     this.generalAccess = data.generalAccess ?? undefined;
@@ -4593,6 +4603,8 @@ export class Document extends Request {
   public updatedAt: Date;
   /** The canonical url for the document. */
   public url: string;
+  /** The headings in the document's content, in document order, each with a link that opens the document at that heading. Use these links to link to a section of the document. A link keeps working when someone edits the heading in the editor, but changing a heading's text through a Markdown content update gives it a new link. Empty when the document has no headings. */
+  public headings: DocumentHeading[];
   /** The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed. */
   public sharedWith: DocumentSharedUser[];
   /** References to team homes where the document is pinned. */
@@ -5037,6 +5049,27 @@ export class DocumentContentRevision extends Request {
   public documentContent: DocumentContent;
 }
 /**
+ * A heading in a document, with a link that opens the document at that heading.
+ *
+ * @param request - function to call the graphql client
+ * @param data - L.DocumentHeadingFragment response data
+ */
+export class DocumentHeading extends Request {
+  public constructor(request: LinearRequest, data: L.DocumentHeadingFragment) {
+    super(request);
+    this.level = data.level;
+    this.title = data.title;
+    this.url = data.url;
+  }
+
+  /** The heading's level, from 1 for the largest heading to 6 for the smallest. */
+  public level: number;
+  /** The heading's text. */
+  public title: string;
+  /** A link that opens the document at this heading. It is the same link that the heading's Copy link action gives. */
+  public url: string;
+}
+/**
  * A notification related to a document, such as comments, mentions, content changes, or document lifecycle events.
  *
  * @param request - function to call the graphql client
@@ -5218,6 +5251,7 @@ export class DocumentSearchResult extends Request {
     this.trashed = data.trashed ?? undefined;
     this.updatedAt = parseDate(data.updatedAt) ?? new Date();
     this.url = data.url;
+    this.headings = data.headings.map(node => new DocumentHeading(request, node));
     this.sharedWith = data.sharedWith.map(node => new DocumentSharedUser(request, node));
     this.teamPinnedResources = data.teamPinnedResources.map(node => new TeamPinnedResource(request, node));
     this.generalAccess = data.generalAccess ?? undefined;
@@ -5270,6 +5304,8 @@ export class DocumentSearchResult extends Request {
   public updatedAt: Date;
   /** The canonical url for the document. */
   public url: string;
+  /** The headings in the document's content, in document order, each with a link that opens the document at that heading. Use these links to link to a section of the document. A link keeps working when someone edits the heading in the editor, but changing a heading's text through a Markdown content update gives it a new link. Empty when the document has no headings. */
+  public headings: DocumentHeading[];
   /** The users the document is shared with and their roles. Editors come first, then commenters, then viewers, each in the order they were added. Sharing with a user gives them access on top of the document's general access. The owner of a personal document is its `personalUser` and is not listed. */
   public sharedWith: DocumentSharedUser[];
   /** References to team homes where the document is pinned. */
@@ -7104,7 +7140,7 @@ export class GitHubIntegrationConnectDetails extends Request {
     this.lostRepositoryNames = data.lostRepositoryNames ?? undefined;
   }
 
-  /** Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated. */
+  /** Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings or linked pull requests would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated. */
   public lostRepositoryNames?: string[] | null;
 }
 /**
@@ -10138,6 +10174,7 @@ export class IssueHistory extends Request {
     this.updatedDescription = data.updatedDescription ?? undefined;
     this.botActor = data.botActor ? new ActorBot(request, data.botActor) : undefined;
     this.issueImport = data.issueImport ? new IssueImport(request, data.issueImport) : undefined;
+    this.sourceActor = data.sourceActor ? new ActorBot(request, data.sourceActor) : undefined;
     this.actors = data.actors ? data.actors.map(node => new User(request, node)) : undefined;
     this.addedLabels = data.addedLabels ? data.addedLabels.map(node => new IssueLabel(request, node)) : undefined;
     this.descriptionUpdatedBy = data.descriptionUpdatedBy
@@ -10281,6 +10318,8 @@ export class IssueHistory extends Request {
   public botActor?: ActorBot | null;
   /** The import that produced this history entry, when available. Null for changes without an import record or when that record is no longer accessible. */
   public issueImport?: IssueImport | null;
+  /** The integration, application, or automation the change came through. Unlike botActor, this is also set when a Linear user is credited with the change, such as a status change that GitHub automation made for the user who opened a pull request, or a change made through Linear MCP. Null when a user made the change directly. */
+  public sourceActor?: ActorBot | null;
   /** The user who made the change. Null for some automated or integration changes, or if the user was deleted. */
   public get actor(): LinearFetch<User> | undefined {
     return this._actor?.id ? new UserQuery(this._request).fetch(this._actor?.id) : undefined;
@@ -16886,6 +16925,40 @@ export class ProjectWebhookPayload {
   public status?: ProjectStatusChildWebhookPayload | null;
 }
 /**
+ * Certain properties of a pull request.
+ *
+ * @param data - L.PullRequestChildWebhookPayloadFragment response data
+ */
+export class PullRequestChildWebhookPayload {
+  public constructor(data: L.PullRequestChildWebhookPayloadFragment) {
+    this.appUrl = data.appUrl;
+    this.id = data.id;
+    this.number = data.number;
+    this.repository = data.repository;
+    this.sourceBranch = data.sourceBranch;
+    this.targetBranch = data.targetBranch;
+    this.title = data.title;
+    this.url = data.url;
+  }
+
+  /** The URL of the pull request in Linear. */
+  public appUrl: string;
+  /** The ID of the pull request. */
+  public id: string;
+  /** The number of the pull request in its repository. */
+  public number: number;
+  /** The full path of the repository that contains the pull request on the hosting provider, such as 'linear/linear-app'. */
+  public repository: string;
+  /** The source (head) branch of the pull request that contains the proposed changes. */
+  public sourceBranch: string;
+  /** The target (base) branch that the pull request will be merged into. */
+  public targetBranch: string;
+  /** The title of the pull request. */
+  public title: string;
+  /** The URL of the pull request on the hosting provider. */
+  public url: string;
+}
+/**
  * A comment on a pull request, synced bidirectionally with the hosting provider (e.g., GitHub). Comments can be top-level or threaded replies, and may be associated with specific code locations via an anchor. Comments belonging to a pending review are not visible to other users or synced to the provider until the review is submitted.
  *
  * @param request - function to call the graphql client
@@ -22950,13 +23023,13 @@ export class ViewPreferencesValues extends Request {
   public initiativeGroupingLabelGroupId?: string | null;
   /** The initiative ordering. Values: sortOrder, name, status, targetDate, updatedAt, healthUpdatedAt, priority, activity. */
   public initiativesViewOrdering?: string | null;
-  /** The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none. */
+  /** The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none. */
   public issueGrouping?: string | null;
   /** The UUID of the label group to use when issueGrouping is labelGroup. The group’s child labels become the groups in the view. */
   public issueGroupingLabelGroupId?: string | null;
   /** How sub-issues appear in the hierarchy: none displays issues without nesting, showAll includes all sub-issues, and showMatching includes only sub-issues matching the view’s filters. This controls presentation rather than changing parent relationships. */
   public issueNesting?: string | null;
-  /** The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none. */
+  /** The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none. */
   public issueSubGrouping?: string | null;
   /** The UUID of the label group to use when issueSubGrouping is labelGroup. It determines the second level of grouping within each primary group. */
   public issueSubGroupingLabelGroupId?: string | null;
@@ -41301,6 +41374,38 @@ export class Comment_ExternalThreadQuery extends Request {
 }
 
 /**
+ * A fetchable Comment_SourceActor Query
+ *
+ * @param request - function to call the graphql client
+ * @param variables - variables to pass into the Comment_SourceActorQuery
+ */
+export class Comment_SourceActorQuery extends Request {
+  private _variables?: L.Comment_SourceActorQueryVariables;
+
+  public constructor(request: LinearRequest, variables?: L.Comment_SourceActorQueryVariables) {
+    super(request);
+
+    this._variables = variables;
+  }
+
+  /**
+   * Call the Comment_SourceActor query and return a ActorBot
+   *
+   * @param variables - variables to pass into the Comment_SourceActorQuery
+   * @returns parsed response from Comment_SourceActorQuery
+   */
+  public async fetch(variables?: L.Comment_SourceActorQueryVariables): LinearFetch<ActorBot | undefined> {
+    const response = await this._request<L.Comment_SourceActorQuery, L.Comment_SourceActorQueryVariables>(
+      L.Comment_SourceActorDocument.toString(),
+      variables
+    );
+    const data = response.comment.sourceActor;
+
+    return data ? new ActorBot(this._request, data) : undefined;
+  }
+}
+
+/**
  * A fetchable Comment_DocumentContent_AiPromptRules Query
  *
  * @param request - function to call the graphql client
@@ -50377,7 +50482,7 @@ export class LinearSdk extends Request {
     return new AgentSessionCreateOnCommentMutation(this._request).fetch(input);
   }
   /**
-   * Starts an active session for your authenticated agent app and creates its comment thread on the issue. The issue must be accessible and writable. Supply its UUID or identifier, then use the returned session ID to publish progress and results with agentActivityCreate.
+   * Starts an active session for your authenticated agent app on the issue without creating a comment thread. The issue must be accessible and writable. Supply its UUID or identifier, then use the returned session ID to publish progress and results with agentActivityCreate.
    *
    * @param input - required input to pass to agentSessionCreateOnIssue
    * @returns AgentSessionPayload
@@ -51719,7 +51824,7 @@ export class LinearSdk extends Request {
     return new CreateIntegrationGithubCommitMutation(this._request).fetch();
   }
   /**
-   * Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If replacing a connection would make repositories used by GitHub Issues sync inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require the corresponding workspace plan feature.
+   * Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If replacing a connection would make repositories used by GitHub Issues sync or pull request linking inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require the corresponding workspace plan feature.
    *
    * @param code - required code to pass to integrationGithubConnect
    * @param installationId - required installationId to pass to integrationGithubConnect

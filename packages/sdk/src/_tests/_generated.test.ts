@@ -1031,6 +1031,16 @@ describe("generated", () => {
       }
     });
 
+    /** Test the comment model query for Comment_SourceActor */
+    it("comment.sourceActor", async () => {
+      if (_comment) {
+        const sourceActor: L.ActorBot | undefined | null = _comment.sourceActor;
+        expect(sourceActor instanceof L.ActorBot);
+      } else {
+        console.warn("codegen-doc:print: No comment found - cannot test _comment.sourceActor query");
+      }
+    });
+
     /** Test the comment.agentSession query for L.AgentSession */
     it("comment.agentSession", async () => {
       if (_comment) {

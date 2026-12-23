@@ -478,6 +478,10 @@ fragment Document on Document {
   content
   # The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list.
   sortOrder
+  # The headings in the document's content, in document order, each with a link that opens the document at that heading. Use these links to link to a section of the document. A link keeps working when someone edits the heading in the editor, but changing a heading's text through a Markdown content update gives it a new link. Empty when the document has no headings.
+  headings {
+    ...DocumentHeading
+  }
   # The hex color of the document icon. Null if no custom color has been set.
   color
   # The icon of the document, either a decorative icon type or an emoji string. Null if no icon has been set.
@@ -576,6 +580,10 @@ fragment DocumentSearchResult on DocumentSearchResult {
   content
   # The document’s position among resources in its container, with lower values first. Documents and external links can share this ordering, so use their sortOrder values together when reproducing a resource list.
   sortOrder
+  # The headings in the document's content, in document order, each with a link that opens the document at that heading. Use these links to link to a section of the document. A link keeps working when someone edits the heading in the editor, but changing a heading's text through a Markdown content update gives it a new link. Empty when the document has no headings.
+  headings {
+    ...DocumentHeading
+  }
   # The hex color of the document icon. Null if no custom color has been set.
   color
   # The icon of the document, either a decorative icon type or an emoji string. Null if no icon has been set.
@@ -1101,6 +1109,17 @@ fragment Team on Team {
   issueSortOrderDefaultToBottom
 }
 
+# A heading in a document, with a link that opens the document at that heading.
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  # A link that opens the document at this heading. It is the same link that the heading's Copy link action gives.
+  url
+  # The heading's level, from 1 for the largest heading to 6 for the smallest.
+  level
+  # The heading's text.
+  title
+}
+
 # A job that brings issues and related data from another service into Linear. Import creation fetches
 # the source data; mappings then choose how to create the Linear records. Processing continues
 # asynchronously, so use status, progress, and error to follow the job rather than treating a
@@ -1471,6 +1490,10 @@ fragment Comment on Comment {
   # The initiative update that the comment is associated with. Null if the comment belongs to a different parent entity type.
   initiativeUpdate {
     id
+  }
+  # The integration, application, or automation the comment came through. Unlike botActor, this is also set when a Linear user is credited with the comment, such as a comment written through Linear MCP or synced from Slack. Null when a user wrote the comment directly in Linear.
+  sourceActor {
+    ...ActorBot
   }
   # The issue that the comment is associated with. Null if the comment belongs to a different parent entity type.
   issue {
@@ -4593,6 +4616,10 @@ fragment IssueHistory on IssueHistory {
   issueImport {
     ...IssueImport
   }
+  # The integration, application, or automation the change came through. Unlike botActor, this is also set when a Linear user is credited with the change, such as a status change that GitHub automation made for the user who opened a pull request, or a change made through Linear MCP. Null when a user made the change directly.
+  sourceActor {
+    ...ActorBot
+  }
   # The issue status after this change. Null if this entry does not record that change or the recorded resource is no longer available to you.
   toState {
     id
@@ -7413,6 +7440,27 @@ fragment ProjectChildWebhookPayload on ProjectChildWebhookPayload {
   name
 }
 
+# Certain properties of a pull request.
+fragment PullRequestChildWebhookPayload on PullRequestChildWebhookPayload {
+  __typename
+  # The ID of the pull request.
+  id
+  # The URL of the pull request in Linear.
+  appUrl
+  # The URL of the pull request on the hosting provider.
+  url
+  # The full path of the repository that contains the pull request on the hosting provider, such as 'linear/linear-app'.
+  repository
+  # The number of the pull request in its repository.
+  number
+  # The source (head) branch of the pull request that contains the proposed changes.
+  sourceBranch
+  # The target (base) branch that the pull request will be merged into.
+  targetBranch
+  # The title of the pull request.
+  title
+}
+
 # Certain properties of a release pipeline.
 fragment ReleasePipelineChildWebhookPayload on ReleasePipelineChildWebhookPayload {
   __typename
@@ -7894,13 +7942,13 @@ fragment ViewPreferencesValues on ViewPreferencesValues {
   initiativeLabelGroupColumns {
     ...ViewPreferencesInitiativeLabelGroupColumn
   }
-  # The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.
+  # The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.
   issueGrouping
   # The issue layout: list for rows, board for columns, or split for a list with a detail panel. Layout-specific settings, such as empty-group visibility, apply only in that layout.
   layout
   # The issue ordering. Values: manual, title, priority, dateCreated, dateUpdated, dateMyActivity, dueDate, linkCount, estimate, workflowState, assignee, delegate, customerCount, customerImportantCount, customerRevenue, accumulatedStateUpdatedAt.
   viewOrdering
-  # The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.
+  # The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.
   issueSubGrouping
   # The loop grouping. Values: none, team, trigger, owner.
   automationGrouping
@@ -8508,7 +8556,7 @@ fragment GitHubCommitIntegrationPayload on GitHubCommitIntegrationPayload {
 # Populated only by GitHub-related mutations.
 fragment GitHubIntegrationConnectDetails on GitHubIntegrationConnectDetails {
   __typename
-  # Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated.
+  # Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings or linked pull requests would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated.
   lostRepositoryNames
 }
 
@@ -9637,6 +9685,8 @@ fragment AgentSessionWebhookPayload on AgentSessionWebhookPayload {
   issueId
   # The ID of the organization that the agent session belongs to.
   organizationId
+  # The ID of the pull request this agent session is anchored to, when started from a pull request.
+  pullRequestId
   # The ID of the root comment of the thread this agent session is attached to.
   commentId
   # The URL of the agent session.
@@ -9650,6 +9700,10 @@ fragment AgentSessionWebhookPayload on AgentSessionWebhookPayload {
   # The issue this agent session is associated with.
   issue {
     ...IssueWithDescriptionChildWebhookPayload
+  }
+  # The pull request this agent session is anchored to, when started from a pull request. Present only in agent session event webhooks, and only when the receiving agent can read the pull request.
+  pullRequest {
+    ...PullRequestChildWebhookPayload
   }
   # The root comment of the thread this agent session is attached to.
   comment {
@@ -14385,6 +14439,21 @@ query comment_externalThread(
   comment(hash: $hash, id: $id) {
     externalThread {
       ...SyncedExternalThread
+    }
+  }
+}
+# The integration, application, or automation the comment came through. Unlike botActor, this is also
+# set when a Linear user is credited with the comment, such as a comment written through Linear MCP or
+# synced from Slack. Null when a user wrote the comment directly in Linear.
+query comment_sourceActor(
+  # Comment hash from a Linear comment URL. Supply either hash or id.
+  $hash: String
+  # Comment UUID. Supply either id or hash.
+  $id: String
+) {
+  comment(hash: $hash, id: $id) {
+    sourceActor {
+      ...ActorBot
     }
   }
 }
@@ -21228,8 +21297,8 @@ mutation agentSessionCreateOnComment(
     ...AgentSessionPayload
   }
 }
-# Starts an active session for your authenticated agent app and creates its comment thread on the
-# issue. The issue must be accessible and writable. Supply its UUID or identifier, then use the
+# Starts an active session for your authenticated agent app on the issue without creating a comment
+# thread. The issue must be accessible and writable. Supply its UUID or identifier, then use the
 # returned session ID to publish progress and results with agentActivityCreate.
 mutation agentSessionCreateOnIssue(
   # The agent session object to create.
@@ -22910,10 +22979,10 @@ mutation createIntegrationGithubCommit {
   }
 }
 # Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If
-# replacing a connection would make repositories used by GitHub Issues sync inaccessible, the call
-# stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set
-# to true to accept the change. GitHub Enterprise Cloud connections require the corresponding
-# workspace plan feature.
+# replacing a connection would make repositories used by GitHub Issues sync or pull request linking
+# inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat
+# with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require
+# the corresponding workspace plan feature.
 mutation integrationGithubConnect(
   # [Internal] Set to true to keep the organization's code access integration and use this basic GitHub App installation for pull request linking and GitHub Issues sync in the repositories that the code access app cannot read.
   $addLinkingInstallation: Boolean
