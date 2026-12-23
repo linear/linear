@@ -485,7 +485,7 @@ export type AgentSessionCreateOnComment = {
   externalUrls?: InputMaybe<Array<AgentSessionExternalUrlInput>>;
 };
 
-/** Starts your agent on an issue and creates a comment thread for the session. Supply the issue UUID or identifier, such as ENG-123. You can include labeled links to the agent’s work outside Linear. */
+/** Starts your agent on an issue without creating a comment thread. Supply the issue UUID or identifier, such as ENG-123. You can include labeled links to the agent’s work outside Linear. */
 export type AgentSessionCreateOnIssue = {
   /** The URL of an external agent-hosted page associated with this session. */
   externalLink?: InputMaybe<Scalars["String"]>;
@@ -673,6 +673,10 @@ export type AgentSessionWebhookPayload = {
   issueId?: Maybe<Scalars["String"]>;
   /** The ID of the organization that the agent session belongs to. */
   organizationId: Scalars["String"];
+  /** The pull request this agent session is anchored to, when started from a pull request. Present only in agent session event webhooks, and only when the receiving agent can read the pull request. */
+  pullRequest?: Maybe<PullRequestChildWebhookPayload>;
+  /** The ID of the pull request this agent session is anchored to, when started from a pull request. */
+  pullRequestId?: Maybe<Scalars["String"]>;
   /** The ID of the comment that this agent session was spawned from, if from a different thread. */
   sourceCommentId?: Maybe<Scalars["String"]>;
   /** Metadata about the external source that created this agent session. */
@@ -1584,6 +1588,8 @@ export type Comment = Node & {
   resolvingCommentId?: Maybe<Scalars["String"]>;
   /** The user who resolved the thread. Null if unresolved, this is a reply, or the user was deleted. */
   resolvingUser?: Maybe<User>;
+  /** The integration, application, or automation the comment came through. Unlike botActor, this is also set when a Linear user is credited with the comment, such as a comment written through Linear MCP or synced from Slack. Null when a user wrote the comment directly in Linear. */
+  sourceActor?: Maybe<ActorBot>;
   /** The external services the comment is synced with. */
   syncedWith?: Maybe<Array<ExternalEntityInfo>>;
   /** When the resource was last meaningfully updated, in UTC. Some background or housekeeping changes do not advance this timestamp. */
@@ -3682,6 +3688,8 @@ export type Document = Node & {
   documentContentId?: Maybe<Scalars["String"]>;
   /** What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access. */
   generalAccess?: Maybe<DocumentShareRole>;
+  /** The headings in the document's content, in document order, each with a link that opens the document at that heading. Use these links to link to a section of the document. A link keeps working when someone edits the heading in the editor, but changing a heading's text through a Markdown content update gives it a new link. Empty when the document has no headings. */
+  headings: Array<DocumentHeading>;
   /** The time the document was hidden from its default resource view. Null when it is not hidden. Hiding is separate from trashing or archiving and does not remove the document’s content. */
   hiddenAt?: Maybe<Scalars["DateTime"]>;
   /** The icon of the document, either a decorative icon type or an emoji string. Null if no icon has been set. */
@@ -4035,6 +4043,17 @@ export type DocumentFilter = {
   updatedAt?: InputMaybe<DateComparator>;
 };
 
+/** A heading in a document, with a link that opens the document at that heading. */
+export type DocumentHeading = {
+  __typename?: "DocumentHeading";
+  /** The heading's level, from 1 for the largest heading to 6 for the smallest. */
+  level: Scalars["Int"];
+  /** The heading's text. */
+  title: Scalars["String"];
+  /** A link that opens the document at this heading. It is the same link that the heading's Copy link action gives. */
+  url: Scalars["String"];
+};
+
 /** A notification related to a document, such as comments, mentions, content changes, or document lifecycle events. */
 export type DocumentNotification = Entity &
   Node &
@@ -4133,6 +4152,8 @@ export type DocumentSearchResult = Node & {
   documentContentId?: Maybe<Scalars["String"]>;
   /** What users other than the owner can do with a document that is not personal: edit, comment, or view. People shared on the document with a higher role keep it. Null on a personal document, which only its owner and the people it is shared with can access. */
   generalAccess?: Maybe<DocumentShareRole>;
+  /** The headings in the document's content, in document order, each with a link that opens the document at that heading. Use these links to link to a section of the document. A link keeps working when someone edits the heading in the editor, but changing a heading's text through a Markdown content update gives it a new link. Empty when the document has no headings. */
+  headings: Array<DocumentHeading>;
   /** The time the document was hidden from its default resource view. Null when it is not hidden. Hiding is separate from trashing or archiving and does not remove the document’s content. */
   hiddenAt?: Maybe<Scalars["DateTime"]>;
   /** The icon of the document, either a decorative icon type or an emoji string. Null if no icon has been set. */
@@ -5401,7 +5422,7 @@ export type GitAutomationStateCreateInput = {
   id?: InputMaybe<Scalars["String"]>;
   /** The UUID of the issue status to apply. Null is allowed only when targetBranchId selects a branch-specific rule, and means no action for that branch and event. Default rules must specify a status. */
   stateId?: InputMaybe<Scalars["String"]>;
-  /** The UUID of a target branch pattern. Omit or use null to create the team’s default rule for this event. A matching branch-specific rule overrides the default. */
+  /** The UUID of a target branch pattern. The pattern must belong to the rule’s team; to cover the same branch for several teams, create a pattern in each team. Omit or use null to create the team’s default rule for this event. A matching branch-specific rule overrides the default. */
   targetBranchId?: InputMaybe<Scalars["String"]>;
   /** The team associated with the automation state. */
   teamId: Scalars["String"];
@@ -5433,7 +5454,7 @@ export type GitAutomationStateUpdateInput = {
   event?: InputMaybe<GitAutomationStates>;
   /** The UUID of the issue status to apply. For a branch-specific rule, null disables the action and overrides the team’s default. A default rule cannot have a null status; omit to keep the current status. */
   stateId?: InputMaybe<Scalars["String"]>;
-  /** The UUID of a target branch pattern. Null makes this the team’s default rule for the event; matching branch-specific rules override it. Omit to keep the current target. */
+  /** The UUID of a target branch pattern, which must belong to the rule’s team. Null makes this the team’s default rule for the event; matching branch-specific rules override it. Omit to keep the current target. */
   targetBranchId?: InputMaybe<Scalars["String"]>;
 };
 
@@ -5552,7 +5573,7 @@ export type GitHubEnterpriseServerPayload = {
 /** GitHub-specific details that some integration mutations may return alongside the standard payload. Populated only by GitHub-related mutations. */
 export type GitHubIntegrationConnectDetails = {
   __typename?: "GitHubIntegrationConnectDetails";
-  /** Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated. */
+  /** Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings or linked pull requests would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated. */
   lostRepositoryNames?: Maybe<Array<Scalars["String"]>>;
 };
 
@@ -8065,6 +8086,8 @@ export type IssueCollectionFilter = {
   team?: InputMaybe<TeamFilter>;
   /** Conditions on the issue title. This does not search descriptions or comments. */
   title?: InputMaybe<StringComparator>;
+  /** Whether the issue is in the trash. Issues that are not trashed, including archived ones, match eq: false. Trashed issues are archived, so also set includeArchived on the query to find them. */
+  trashed?: InputMaybe<BooleanComparator>;
   /** Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds. */
   triageTime?: InputMaybe<NullableDurationComparator>;
   /** Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage. */
@@ -8404,6 +8427,8 @@ export type IssueFilter = {
   team?: InputMaybe<TeamFilter>;
   /** Conditions on the issue title. This does not search descriptions or comments. */
   title?: InputMaybe<StringComparator>;
+  /** Whether the issue is in the trash. Issues that are not trashed, including archived ones, match eq: false. Trashed issues are archived, so also set includeArchived on the query to find them. */
+  trashed?: InputMaybe<BooleanComparator>;
   /** Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds. */
   triageTime?: InputMaybe<NullableDurationComparator>;
   /** Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage. */
@@ -8523,6 +8548,8 @@ export type IssueHistory = Node & {
   removedLabelIds?: Maybe<Array<Scalars["String"]>>;
   /** The label records removed by this change, where they are still available. Use removedLabelIds if you need the recorded identifiers even after a label is deleted. */
   removedLabels?: Maybe<Array<IssueLabel>>;
+  /** The integration, application, or automation the change came through. Unlike botActor, this is also set when a Linear user is credited with the change, such as a status change that GitHub automation made for the user who opened a pull request, or a change made through Linear MCP. Null when a user made the change directly. */
+  sourceActor?: Maybe<ActorBot>;
   /** The assignee after this change. Null when the assignment was cleared, the property did not change, or the recorded resource is no longer available to you. */
   toAssignee?: Maybe<User>;
   /** Identifier of the user to whom the issue was assigned. Can be used to query the user directly. Null if the assignee was not changed or the issue was unassigned. */
@@ -9682,6 +9709,8 @@ export type IssueStatusChangedNotificationWebhookPayload = {
 export type IssueSubscriptionFilter = {
   /** Filter by assignee ID. */
   assigneeId?: InputMaybe<IdComparator>;
+  /** Filter by issue ID. */
+  id?: InputMaybe<IdComparator>;
   /** Filter by parent issue ID. */
   parentId?: InputMaybe<IdComparator>;
   /** Filter by project ID. */
@@ -10071,6 +10100,32 @@ export type IssueWithDescriptionChildWebhookPayload = {
   url: Scalars["String"];
 };
 
+/** The Linear status to use when a Jira status changes. */
+export type JiraMigrationFromJiraInput = {
+  /** The exact Jira status name. */
+  jiraStatusName: Scalars["String"];
+  /** The Linear status ID. Omit or pass null to use the default status matching during import and sync. */
+  linearStatusId?: InputMaybe<Scalars["String"]>;
+};
+
+/** Choose how to match statuses and optionally override individual matches in either direction. Linear issue status IDs require an existing team. For new teams, use workspace project status IDs. Each direction accepts up to 250 distinct sources. */
+export type JiraMigrationStatusMappingInput = {
+  /** Overrides from Jira to Linear. These also set the initial status of imported issues or epics. Statuses without an override use the normal import rules. */
+  jiraToLinear?: InputMaybe<Array<JiraMigrationFromJiraInput>>;
+  /** Overrides from Linear to Jira. Omit for no overrides in this direction. */
+  linearToJira?: InputMaybe<Array<JiraMigrationToJiraInput>>;
+  /** Omit or pass null to use generated matches when enabled and available, otherwise legacy matching. Set false to force legacy matching for statuses without overrides. Set true to request generated matches explicitly. True requires generation to be available and cannot be combined with custom entries. Generation runs after linking and does not change the initial import. */
+  useGenerated?: InputMaybe<Scalars["Boolean"]>;
+};
+
+/** The Jira status to use when a Linear status changes. */
+export type JiraMigrationToJiraInput = {
+  /** The exact Jira status name. Omit or pass null to use the default status matching during sync. */
+  jiraStatusName?: InputMaybe<Scalars["String"]>;
+  /** The Linear status ID. */
+  linearStatusId: Scalars["String"];
+};
+
 /** A Linear record of a project on a connected Jira site that has been imported, synced with a team, or both. id is the Linear UUID; externalId and key identify the project in Jira. team describes the active sync destination, while linearTeam can also identify the destination of the latest import. Projects never imported or synced are not listed. */
 export type JiraProject = Node & {
   __typename?: "JiraProject";
@@ -10221,6 +10276,10 @@ export type JiraProjectMigrateImportInput = {
 
 /** How a Jira project syncs with its team. */
 export type JiraProjectMigrateSyncInput = {
+  /** How to sync Jira and Linear issue statuses. Omit to keep the default matching behavior. */
+  issueStatusMapping?: InputMaybe<JiraMigrationStatusMappingInput>;
+  /** How to sync Jira epic statuses and Linear project statuses. Omit to keep the default matching behavior. */
+  projectStatusMapping?: InputMaybe<JiraMigrationStatusMappingInput>;
   /** Use bidirectional to create issues from either Linear or Jira, or jiraToLinear to create issues from Jira only. Both modes sync changes to already linked issues back to Jira. The legacyJiraToLinear mode is not accepted for a new migration. */
   syncDirection: JiraSyncDirection;
 };
@@ -10242,7 +10301,7 @@ export enum JiraProjectMigrationErrorCode {
   ImportDeletionRunning = "importDeletionRunning",
   /** The JQL filter does not parse. */
   InvalidJql = "invalidJql",
-  /** The project has no import and no sync, no team, a new team without an import, or not exactly one of an ID and a key. */
+  /** The project has invalid status mappings, no import and no sync, no team, a new team without an import, or not exactly one of an ID and a key. */
   InvalidOptions = "invalidOptions",
   /** Linear cannot sign in to Jira with the site's connection. */
   JiraAuthFailed = "jiraAuthFailed",
@@ -10435,7 +10494,7 @@ export type Mutation = {
   agentActivityCreate: AgentActivityPayload;
   /** Starts an active session for your authenticated agent app on an existing issue comment thread. Supply the UUID of an unarchived root comment; replies and threads that already have a session are rejected. The caller must have access to the issue. Use the returned session ID when publishing activities. */
   agentSessionCreateOnComment: AgentSessionPayload;
-  /** Starts an active session for your authenticated agent app and creates its comment thread on the issue. The issue must be accessible and writable. Supply its UUID or identifier, then use the returned session ID to publish progress and results with agentActivityCreate. */
+  /** Starts an active session for your authenticated agent app on the issue without creating a comment thread. The issue must be accessible and writable. Supply its UUID or identifier, then use the returned session ID to publish progress and results with agentActivityCreate. */
   agentSessionCreateOnIssue: AgentSessionPayload;
   /** Updates your agent’s session title, external links, or plan. Only the app user that owns the session can change these fields. Omitted fields remain unchanged, while each supplied plan or externalUrls list replaces that value. Updates other than a title-only change acknowledge a pending or stale session by making it active; publishing an activity still determines the next turn status. */
   agentSessionUpdate: AgentSessionPayload;
@@ -10686,7 +10745,7 @@ export type Mutation = {
   integrationGitHubPersonal: IntegrationPayload;
   /** Creates the workspace's GitHub commit integration and returns its webhook secret. Use the secret when configuring the webhook in GitHub; creating this record alone does not configure GitHub to send events. */
   integrationGithubCommitCreate: GitHubCommitIntegrationPayload;
-  /** Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If replacing a connection would make repositories used by GitHub Issues sync inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require the corresponding workspace plan feature. */
+  /** Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If replacing a connection would make repositories used by GitHub Issues sync or pull request linking inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require the corresponding workspace plan feature. */
   integrationGithubConnect: IntegrationPayload;
   /** Connects the GitHub Import App installation authorized by the supplied OAuth code. This creates the connection used to discover repositories for import; it does not import issues by itself. */
   integrationGithubImportConnect: IntegrationPayload;
@@ -13804,6 +13863,8 @@ export type NullableIssueFilter = {
   team?: InputMaybe<TeamFilter>;
   /** Conditions on the issue title. This does not search descriptions or comments. */
   title?: InputMaybe<StringComparator>;
+  /** Whether the issue is in the trash. Issues that are not trashed, including archived ones, match eq: false. Trashed issues are archived, so also set includeArchived on the query to find them. */
+  trashed?: InputMaybe<BooleanComparator>;
   /** Compares the elapsed time from entering triage to leaving triage. The duration is null if either timestamp is missing. Accepts ISO 8601 durations or milliseconds. */
   triageTime?: InputMaybe<NullableDurationComparator>;
   /** Conditions on when the issue last left triage. The value is unset before triage is completed and after re-entering triage. */
@@ -17841,6 +17902,27 @@ export type ProjectWebhookPayload = {
   /** The time at which the entity was updated. */
   updatedAt: Scalars["String"];
   /** The URL of the project. */
+  url: Scalars["String"];
+};
+
+/** Certain properties of a pull request. */
+export type PullRequestChildWebhookPayload = {
+  __typename?: "PullRequestChildWebhookPayload";
+  /** The URL of the pull request in Linear. */
+  appUrl: Scalars["String"];
+  /** The ID of the pull request. */
+  id: Scalars["String"];
+  /** The number of the pull request in its repository. */
+  number: Scalars["Float"];
+  /** The full path of the repository that contains the pull request on the hosting provider, such as 'linear/linear-app'. */
+  repository: Scalars["String"];
+  /** The source (head) branch of the pull request that contains the proposed changes. */
+  sourceBranch: Scalars["String"];
+  /** The target (base) branch that the pull request will be merged into. */
+  targetBranch: Scalars["String"];
+  /** The title of the pull request. */
+  title: Scalars["String"];
+  /** The URL of the pull request on the hosting provider. */
   url: Scalars["String"];
 };
 
@@ -23742,6 +23824,7 @@ export type UserFilter = {
 
 /** The types of flags that the user can have. */
 export enum UserFlagType {
+  ActivityDisplayOptionsToastSeen = "activityDisplayOptionsToastSeen",
   AddToChatShortcutUsed = "addToChatShortcutUsed",
   AgentExamplesDismissed = "agentExamplesDismissed",
   AgentHomeHeadlineSeen = "agentHomeHeadlineSeen",
@@ -24449,13 +24532,13 @@ export type ViewPreferencesValues = {
   initiativeLabelGroupColumns?: Maybe<Array<ViewPreferencesInitiativeLabelGroupColumn>>;
   /** The initiative ordering. Values: sortOrder, name, status, targetDate, updatedAt, healthUpdatedAt, priority, activity. */
   initiativesViewOrdering?: Maybe<Scalars["String"]>;
-  /** The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none. */
+  /** The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none. */
   issueGrouping?: Maybe<Scalars["String"]>;
   /** The UUID of the label group to use when issueGrouping is labelGroup. The group’s child labels become the groups in the view. */
   issueGroupingLabelGroupId?: Maybe<Scalars["String"]>;
   /** How sub-issues appear in the hierarchy: none displays issues without nesting, showAll includes all sub-issues, and showMatching includes only sub-issues matching the view’s filters. This controls presentation rather than changing parent relationships. */
   issueNesting?: Maybe<Scalars["String"]>;
-  /** The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none. */
+  /** The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none. */
   issueSubGrouping?: Maybe<Scalars["String"]>;
   /** The UUID of the label group to use when issueSubGrouping is labelGroup. It determines the second level of grouping within each primary group. */
   issueSubGroupingLabelGroupId?: Maybe<Scalars["String"]>;
@@ -25941,6 +26024,7 @@ export type DocumentFragment = { __typename: "Document" } & Pick<
     >;
     cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
     parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+    headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
     initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
     issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
     lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -26004,6 +26088,7 @@ export type DocumentSearchResultFragment = { __typename: "DocumentSearchResult" 
     >;
     cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
     parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+    headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
     initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
     issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
     lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -26265,6 +26350,11 @@ export type TeamFragment = { __typename: "Team" } & Pick<
     markedAsDuplicateWorkflowState?: Maybe<{ __typename?: "WorkflowState" } & Pick<WorkflowState, "id">>;
   };
 
+export type DocumentHeadingFragment = { __typename: "DocumentHeading" } & Pick<
+  DocumentHeading,
+  "url" | "level" | "title"
+>;
+
 export type IssueImportFragment = { __typename: "IssueImport" } & Pick<
   IssueImport,
   | "csvFileUrl"
@@ -26480,6 +26570,9 @@ export type CommentFragment = { __typename: "Comment" } & Pick<
     externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
     initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
     initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+    sourceActor?: Maybe<
+      { __typename: "ActorBot" } & Pick<ActorBot, "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type">
+    >;
     issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
     project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
     projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -27406,6 +27499,7 @@ export type DocumentSearchPayloadFragment = { __typename: "DocumentSearchPayload
           >;
           cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
           parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+          headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
           initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
           issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
           lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -27961,6 +28055,12 @@ export type CommentConnectionFragment = { __typename: "CommentConnection" } & {
         externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
         initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
         initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+        sourceActor?: Maybe<
+          { __typename: "ActorBot" } & Pick<
+            ActorBot,
+            "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+          >
+        >;
         issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
         project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
         projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -29069,6 +29169,7 @@ export type DocumentConnectionFragment = { __typename: "DocumentConnection" } & 
         >;
         cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
         parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+        headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
         initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
         issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
         lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -29778,6 +29879,12 @@ export type IssueHistoryConnectionFragment = { __typename: "IssueHistoryConnecti
             | "error"
             | "archivedAt"
             | "updatedAt"
+          >
+        >;
+        sourceActor?: Maybe<
+          { __typename: "ActorBot" } & Pick<
+            ActorBot,
+            "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
           >
         >;
         toState?: Maybe<{ __typename?: "WorkflowState" } & Pick<WorkflowState, "id">>;
@@ -32379,6 +32486,9 @@ export type IssueHistoryFragment = { __typename: "IssueHistory" } & Pick<
         | "archivedAt"
         | "updatedAt"
       >
+    >;
+    sourceActor?: Maybe<
+      { __typename: "ActorBot" } & Pick<ActorBot, "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type">
     >;
     toState?: Maybe<{ __typename?: "WorkflowState" } & Pick<WorkflowState, "id">>;
     fromState?: Maybe<{ __typename?: "WorkflowState" } & Pick<WorkflowState, "id">>;
@@ -36759,6 +36869,11 @@ export type ProjectChildWebhookPayloadFragment = { __typename: "ProjectChildWebh
   "id" | "url" | "name"
 >;
 
+export type PullRequestChildWebhookPayloadFragment = { __typename: "PullRequestChildWebhookPayload" } & Pick<
+  PullRequestChildWebhookPayload,
+  "id" | "appUrl" | "url" | "repository" | "number" | "sourceBranch" | "targetBranch" | "title"
+>;
+
 export type ReleasePipelineChildWebhookPayloadFragment = { __typename: "ReleasePipelineChildWebhookPayload" } & Pick<
   ReleasePipelineChildWebhookPayload,
   "id" | "url" | "name" | "slugId" | "type"
@@ -38196,6 +38311,7 @@ export type AgentSessionEventWebhookPayloadFragment = { __typename: "AgentSessio
       | "creatorId"
       | "issueId"
       | "organizationId"
+      | "pullRequestId"
       | "commentId"
       | "url"
       | "status"
@@ -38217,6 +38333,12 @@ export type AgentSessionEventWebhookPayloadFragment = { __typename: "AgentSessio
             IssueWithDescriptionChildWebhookPayload,
             "id" | "teamId" | "url" | "description" | "identifier" | "title"
           > & { team: { __typename: "TeamChildWebhookPayload" } & Pick<TeamChildWebhookPayload, "id" | "key" | "name"> }
+        >;
+        pullRequest?: Maybe<
+          { __typename: "PullRequestChildWebhookPayload" } & Pick<
+            PullRequestChildWebhookPayload,
+            "id" | "appUrl" | "url" | "repository" | "number" | "sourceBranch" | "targetBranch" | "title"
+          >
         >;
         comment?: Maybe<
           { __typename: "CommentChildWebhookPayload" } & Pick<
@@ -38264,6 +38386,7 @@ export type AgentSessionWebhookPayloadFragment = { __typename: "AgentSessionWebh
   | "creatorId"
   | "issueId"
   | "organizationId"
+  | "pullRequestId"
   | "commentId"
   | "url"
   | "status"
@@ -38285,6 +38408,12 @@ export type AgentSessionWebhookPayloadFragment = { __typename: "AgentSessionWebh
         IssueWithDescriptionChildWebhookPayload,
         "id" | "teamId" | "url" | "description" | "identifier" | "title"
       > & { team: { __typename: "TeamChildWebhookPayload" } & Pick<TeamChildWebhookPayload, "id" | "key" | "name"> }
+    >;
+    pullRequest?: Maybe<
+      { __typename: "PullRequestChildWebhookPayload" } & Pick<
+        PullRequestChildWebhookPayload,
+        "id" | "appUrl" | "url" | "repository" | "number" | "sourceBranch" | "targetBranch" | "title"
+      >
     >;
     comment?: Maybe<
       { __typename: "CommentChildWebhookPayload" } & Pick<
@@ -48565,6 +48694,12 @@ export type SubscriptionFragment = { __typename: "Subscription" } & {
           | "updatedAt"
         >
       >;
+      sourceActor?: Maybe<
+        { __typename: "ActorBot" } & Pick<
+          ActorBot,
+          "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+        >
+      >;
       toState?: Maybe<{ __typename?: "WorkflowState" } & Pick<WorkflowState, "id">>;
       fromState?: Maybe<{ __typename?: "WorkflowState" } & Pick<WorkflowState, "id">>;
       issue: { __typename?: "Issue" } & Pick<Issue, "id">;
@@ -48829,6 +48964,12 @@ export type SubscriptionFragment = { __typename: "Subscription" } & {
           | "error"
           | "archivedAt"
           | "updatedAt"
+        >
+      >;
+      sourceActor?: Maybe<
+        { __typename: "ActorBot" } & Pick<
+          ActorBot,
+          "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
         >
       >;
       toState?: Maybe<{ __typename?: "WorkflowState" } & Pick<WorkflowState, "id">>;
@@ -49982,6 +50123,12 @@ export type AttachmentIssue_CommentsQuery = { __typename?: "Query" } & {
             externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+            sourceActor?: Maybe<
+              { __typename: "ActorBot" } & Pick<
+                ActorBot,
+                "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+              >
+            >;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -50059,6 +50206,7 @@ export type AttachmentIssue_DocumentsQuery = { __typename?: "Query" } & {
             >;
             cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -50278,6 +50426,12 @@ export type AttachmentIssue_HistoryQuery = { __typename?: "Query" } & {
                 | "error"
                 | "archivedAt"
                 | "updatedAt"
+              >
+            >;
+            sourceActor?: Maybe<
+              { __typename: "ActorBot" } & Pick<
+                ActorBot,
+                "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
               >
             >;
             toState?: Maybe<{ __typename?: "WorkflowState" } & Pick<WorkflowState, "id">>;
@@ -51253,6 +51407,12 @@ export type CommentQuery = { __typename?: "Query" } & {
       externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
       initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
       initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+      sourceActor?: Maybe<
+        { __typename: "ActorBot" } & Pick<
+          ActorBot,
+          "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+        >
+      >;
       issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
       project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
       projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -51396,6 +51556,12 @@ export type Comment_ChildrenQuery = { __typename?: "Query" } & {
             externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+            sourceActor?: Maybe<
+              { __typename: "ActorBot" } & Pick<
+                ActorBot,
+                "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+              >
+            >;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -51671,6 +51837,19 @@ export type Comment_ExternalThreadQuery = { __typename?: "Query" } & {
   };
 };
 
+export type Comment_SourceActorQueryVariables = Exact<{
+  hash?: InputMaybe<Scalars["String"]>;
+  id?: InputMaybe<Scalars["String"]>;
+}>;
+
+export type Comment_SourceActorQuery = { __typename?: "Query" } & {
+  comment: { __typename?: "Comment" } & {
+    sourceActor?: Maybe<
+      { __typename: "ActorBot" } & Pick<ActorBot, "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type">
+    >;
+  };
+};
+
 export type CommentsQueryVariables = Exact<{
   after?: InputMaybe<Scalars["String"]>;
   before?: InputMaybe<Scalars["String"]>;
@@ -51788,6 +51967,12 @@ export type CommentsQuery = { __typename?: "Query" } & {
           externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
           initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
           initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+          sourceActor?: Maybe<
+            { __typename: "ActorBot" } & Pick<
+              ActorBot,
+              "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+            >
+          >;
           issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
           project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
           projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -56214,6 +56399,7 @@ export type DocumentQuery = { __typename?: "Query" } & {
       >;
       cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
       parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+      headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
       initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
       issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
       lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -56351,6 +56537,12 @@ export type Document_CommentsQuery = { __typename?: "Query" } & {
             externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+            sourceActor?: Maybe<
+              { __typename: "ActorBot" } & Pick<
+                ActorBot,
+                "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+              >
+            >;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -56506,6 +56698,7 @@ export type DocumentsQuery = { __typename?: "Query" } & {
           >;
           cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
           parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+          headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
           initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
           issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
           lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -57967,6 +58160,7 @@ export type Initiative_DocumentsQuery = { __typename?: "Query" } & {
             >;
             cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -58802,6 +58996,12 @@ export type InitiativeUpdate_CommentsQuery = { __typename?: "Query" } & {
             externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+            sourceActor?: Maybe<
+              { __typename: "ActorBot" } & Pick<
+                ActorBot,
+                "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+              >
+            >;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -59562,6 +59762,12 @@ export type Issue_CommentsQuery = { __typename?: "Query" } & {
             externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+            sourceActor?: Maybe<
+              { __typename: "ActorBot" } & Pick<
+                ActorBot,
+                "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+              >
+            >;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -59639,6 +59845,7 @@ export type Issue_DocumentsQuery = { __typename?: "Query" } & {
             >;
             cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -59858,6 +60065,12 @@ export type Issue_HistoryQuery = { __typename?: "Query" } & {
                 | "error"
                 | "archivedAt"
                 | "updatedAt"
+              >
+            >;
+            sourceActor?: Maybe<
+              { __typename: "ActorBot" } & Pick<
+                ActorBot,
+                "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
               >
             >;
             toState?: Maybe<{ __typename?: "WorkflowState" } & Pick<WorkflowState, "id">>;
@@ -61696,6 +61909,12 @@ export type IssueVcsBranchSearch_CommentsQuery = { __typename?: "Query" } & {
               externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
               initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
               initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+              sourceActor?: Maybe<
+                { __typename: "ActorBot" } & Pick<
+                  ActorBot,
+                  "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+                >
+              >;
               issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
               project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
               projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -61775,6 +61994,7 @@ export type IssueVcsBranchSearch_DocumentsQuery = { __typename?: "Query" } & {
               >;
               cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
               parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+              headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
               initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
               issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
               lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -62003,6 +62223,12 @@ export type IssueVcsBranchSearch_HistoryQuery = { __typename?: "Query" } & {
                   | "error"
                   | "archivedAt"
                   | "updatedAt"
+                >
+              >;
+              sourceActor?: Maybe<
+                { __typename: "ActorBot" } & Pick<
+                  ActorBot,
+                  "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
                 >
               >;
               toState?: Maybe<{ __typename?: "WorkflowState" } & Pick<WorkflowState, "id">>;
@@ -65507,6 +65733,12 @@ export type Project_CommentsQuery = { __typename?: "Query" } & {
             externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+            sourceActor?: Maybe<
+              { __typename: "ActorBot" } & Pick<
+                ActorBot,
+                "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+              >
+            >;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -65653,6 +65885,7 @@ export type Project_DocumentsQuery = { __typename?: "Query" } & {
             >;
             cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -67333,6 +67566,12 @@ export type ProjectUpdate_CommentsQuery = { __typename?: "Query" } & {
             externalUser?: Maybe<{ __typename?: "ExternalUser" } & Pick<ExternalUser, "id">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             initiativeUpdate?: Maybe<{ __typename?: "InitiativeUpdate" } & Pick<InitiativeUpdate, "id">>;
+            sourceActor?: Maybe<
+              { __typename: "ActorBot" } & Pick<
+                ActorBot,
+                "avatarUrl" | "name" | "id" | "subType" | "userDisplayName" | "type"
+              >
+            >;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             project?: Maybe<{ __typename?: "Project" } & Pick<Project, "id">>;
             projectUpdate?: Maybe<{ __typename?: "ProjectUpdate" } & Pick<ProjectUpdate, "id">>;
@@ -67724,6 +67963,7 @@ export type Release_DocumentsQuery = { __typename?: "Query" } & {
             >;
             cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -69053,6 +69293,7 @@ export type SearchDocumentsQuery = { __typename?: "Query" } & {
             >;
             cycle?: Maybe<{ __typename?: "Cycle" } & Pick<Cycle, "id">>;
             parentDocument?: Maybe<{ __typename?: "Document" } & Pick<Document, "id">>;
+            headings: Array<{ __typename: "DocumentHeading" } & Pick<DocumentHeading, "url" | "level" | "title">>;
             initiative?: Maybe<{ __typename?: "Initiative" } & Pick<Initiative, "id">>;
             issue?: Maybe<{ __typename?: "Issue" } & Pick<Issue, "id">>;
             lastAppliedTemplate?: Maybe<{ __typename?: "Template" } & Pick<Template, "id">>;
@@ -87133,6 +87374,17 @@ export const TeamPinnedResourceFragmentDoc = /*#__PURE__*/ new TypedDocumentStri
 }`,
   { fragmentName: "TeamPinnedResource" }
 ) as unknown as TypedDocumentString<TeamPinnedResourceFragment, unknown>;
+export const DocumentHeadingFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
+}
+    `,
+  { fragmentName: "DocumentHeading" }
+) as unknown as TypedDocumentString<DocumentHeadingFragment, unknown>;
 export const DocumentSharedUserFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment DocumentSharedUser on DocumentSharedUser {
@@ -87162,6 +87414,9 @@ export const DocumentSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentSt
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -87211,7 +87466,13 @@ export const DocumentSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentSt
   isWorkspaceLevel
   metadata
 }
-    fragment TeamResourceSection on TeamResourceSection {
+    fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
+}
+fragment TeamResourceSection on TeamResourceSection {
   __typename
   sortOrder
   id
@@ -87297,6 +87558,9 @@ export const DocumentSearchPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentS
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -87345,6 +87609,12 @@ export const DocumentSearchPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentS
   updatedAt
   isWorkspaceLevel
   metadata
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment TeamResourceSection on TeamResourceSection {
   __typename
@@ -89217,6 +89487,9 @@ export const CommentFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   initiativeUpdate {
     id
   }
+  sourceActor {
+    ...ActorBot
+  }
   issue {
     id
   }
@@ -89448,6 +89721,9 @@ fragment Comment on Comment {
   }
   initiativeUpdate {
     id
+  }
+  sourceActor {
+    ...ActorBot
   }
   issue {
     id
@@ -91423,6 +91699,9 @@ export const DocumentFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -91471,7 +91750,13 @@ export const DocumentFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   updatedAt
   isWorkspaceLevel
 }
-    fragment TeamResourceSection on TeamResourceSection {
+    fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
+}
+fragment TeamResourceSection on TeamResourceSection {
   __typename
   sortOrder
   id
@@ -91553,6 +91838,9 @@ export const DocumentConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentStri
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -91600,6 +91888,12 @@ export const DocumentConnectionFragmentDoc = /*#__PURE__*/ new TypedDocumentStri
   archivedAt
   updatedAt
   isWorkspaceLevel
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment TeamResourceSection on TeamResourceSection {
   __typename
@@ -93830,6 +94124,9 @@ export const IssueHistoryFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   issueImport {
     ...IssueImport
   }
+  sourceActor {
+    ...ActorBot
+  }
   toState {
     id
   }
@@ -94156,6 +94453,9 @@ fragment IssueHistory on IssueHistory {
   fromEstimate
   issueImport {
     ...IssueImport
+  }
+  sourceActor {
+    ...ActorBot
   }
   toState {
     id
@@ -104610,6 +104910,22 @@ export const AgentActivityWebhookPayloadFragmentDoc = /*#__PURE__*/ new TypedDoc
 }`,
   { fragmentName: "AgentActivityWebhookPayload" }
 ) as unknown as TypedDocumentString<AgentActivityWebhookPayloadFragment, unknown>;
+export const PullRequestChildWebhookPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment PullRequestChildWebhookPayload on PullRequestChildWebhookPayload {
+  __typename
+  id
+  appUrl
+  url
+  repository
+  number
+  sourceBranch
+  targetBranch
+  title
+}
+    `,
+  { fragmentName: "PullRequestChildWebhookPayload" }
+) as unknown as TypedDocumentString<PullRequestChildWebhookPayloadFragment, unknown>;
 export const AgentSessionWebhookPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment AgentSessionWebhookPayload on AgentSessionWebhookPayload {
@@ -104622,6 +104938,7 @@ export const AgentSessionWebhookPayloadFragmentDoc = /*#__PURE__*/ new TypedDocu
   creatorId
   issueId
   organizationId
+  pullRequestId
   commentId
   url
   status
@@ -104630,6 +104947,9 @@ export const AgentSessionWebhookPayloadFragmentDoc = /*#__PURE__*/ new TypedDocu
   }
   issue {
     ...IssueWithDescriptionChildWebhookPayload
+  }
+  pullRequest {
+    ...PullRequestChildWebhookPayload
   }
   comment {
     ...CommentChildWebhookPayload
@@ -104650,6 +104970,17 @@ export const AgentSessionWebhookPayloadFragmentDoc = /*#__PURE__*/ new TypedDocu
   projectUpdateId
   userId
   body
+}
+fragment PullRequestChildWebhookPayload on PullRequestChildWebhookPayload {
+  __typename
+  id
+  appUrl
+  url
+  repository
+  number
+  sourceBranch
+  targetBranch
+  title
 }
 fragment TeamChildWebhookPayload on TeamChildWebhookPayload {
   __typename
@@ -104715,6 +105046,17 @@ export const AgentSessionEventWebhookPayloadFragmentDoc = /*#__PURE__*/ new Type
   userId
   body
 }
+fragment PullRequestChildWebhookPayload on PullRequestChildWebhookPayload {
+  __typename
+  id
+  appUrl
+  url
+  repository
+  number
+  sourceBranch
+  targetBranch
+  title
+}
 fragment TeamChildWebhookPayload on TeamChildWebhookPayload {
   __typename
   id
@@ -104771,6 +105113,7 @@ fragment AgentSessionWebhookPayload on AgentSessionWebhookPayload {
   creatorId
   issueId
   organizationId
+  pullRequestId
   commentId
   url
   status
@@ -104779,6 +105122,9 @@ fragment AgentSessionWebhookPayload on AgentSessionWebhookPayload {
   }
   issue {
     ...IssueWithDescriptionChildWebhookPayload
+  }
+  pullRequest {
+    ...PullRequestChildWebhookPayload
   }
   comment {
     ...CommentChildWebhookPayload
@@ -115714,6 +116060,9 @@ fragment IssueHistory on IssueHistory {
   issueImport {
     ...IssueImport
   }
+  sourceActor {
+    ...ActorBot
+  }
   toState {
     id
   }
@@ -117569,6 +117918,9 @@ fragment Comment on Comment {
   initiativeUpdate {
     id
   }
+  sourceActor {
+    ...ActorBot
+  }
   issue {
     id
   }
@@ -117770,6 +118122,9 @@ export const AttachmentIssue_DocumentsDocument = /*#__PURE__*/ new TypedDocument
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -117817,6 +118172,12 @@ export const AttachmentIssue_DocumentsDocument = /*#__PURE__*/ new TypedDocument
   archivedAt
   updatedAt
   isWorkspaceLevel
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -118194,6 +118555,9 @@ fragment IssueHistory on IssueHistory {
   fromEstimate
   issueImport {
     ...IssueImport
+  }
+  sourceActor {
+    ...ActorBot
   }
   toState {
     id
@@ -119167,6 +119531,9 @@ fragment Comment on Comment {
   initiativeUpdate {
     id
   }
+  sourceActor {
+    ...ActorBot
+  }
   issue {
     id
   }
@@ -119406,6 +119773,9 @@ fragment Comment on Comment {
   }
   initiativeUpdate {
     id
+  }
+  sourceActor {
+    ...ActorBot
   }
   issue {
     id
@@ -119961,6 +120331,23 @@ export const Comment_ExternalThreadDocument = /*#__PURE__*/ new TypedDocumentStr
   isPersonalIntegrationConnected
   isConnected
 }`) as unknown as TypedDocumentString<Comment_ExternalThreadQuery, Comment_ExternalThreadQueryVariables>;
+export const Comment_SourceActorDocument = /*#__PURE__*/ new TypedDocumentString(`
+    query comment_sourceActor($hash: String, $id: String) {
+  comment(hash: $hash, id: $id) {
+    sourceActor {
+      ...ActorBot
+    }
+  }
+}
+    fragment ActorBot on ActorBot {
+  __typename
+  avatarUrl
+  name
+  id
+  subType
+  userDisplayName
+  type
+}`) as unknown as TypedDocumentString<Comment_SourceActorQuery, Comment_SourceActorQueryVariables>;
 export const CommentsDocument = /*#__PURE__*/ new TypedDocumentString(`
     query comments($after: String, $before: String, $filter: CommentFilter, $first: Int, $includeArchived: Boolean, $last: Int, $orderBy: PaginationOrderBy) {
   comments(
@@ -120027,6 +120414,9 @@ fragment Comment on Comment {
   }
   initiativeUpdate {
     id
+  }
+  sourceActor {
+    ...ActorBot
   }
   issue {
     id
@@ -124090,6 +124480,9 @@ export const DocumentDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -124137,6 +124530,12 @@ export const DocumentDocument = /*#__PURE__*/ new TypedDocumentString(`
   archivedAt
   updatedAt
   isWorkspaceLevel
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment TeamResourceSection on TeamResourceSection {
   __typename
@@ -124260,6 +124659,9 @@ fragment Comment on Comment {
   }
   initiativeUpdate {
     id
+  }
+  sourceActor {
+    ...ActorBot
   }
   issue {
     id
@@ -124551,6 +124953,9 @@ export const DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -124598,6 +125003,12 @@ export const DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   archivedAt
   updatedAt
   isWorkspaceLevel
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -126847,6 +127258,9 @@ export const Initiative_DocumentsDocument = /*#__PURE__*/ new TypedDocumentStrin
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -126894,6 +127308,12 @@ export const Initiative_DocumentsDocument = /*#__PURE__*/ new TypedDocumentStrin
   archivedAt
   updatedAt
   isWorkspaceLevel
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -128079,6 +128499,9 @@ fragment Comment on Comment {
   }
   initiativeUpdate {
     id
+  }
+  sourceActor {
+    ...ActorBot
   }
   issue {
     id
@@ -129274,6 +129697,9 @@ fragment Comment on Comment {
   initiativeUpdate {
     id
   }
+  sourceActor {
+    ...ActorBot
+  }
   issue {
     id
   }
@@ -129475,6 +129901,9 @@ export const Issue_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -129522,6 +129951,12 @@ export const Issue_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   archivedAt
   updatedAt
   isWorkspaceLevel
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -129896,6 +130331,9 @@ fragment IssueHistory on IssueHistory {
   fromEstimate
   issueImport {
     ...IssueImport
+  }
+  sourceActor {
+    ...ActorBot
   }
   toState {
     id
@@ -132299,6 +132737,9 @@ fragment Comment on Comment {
   initiativeUpdate {
     id
   }
+  sourceActor {
+    ...ActorBot
+  }
   issue {
     id
   }
@@ -132500,6 +132941,9 @@ export const IssueVcsBranchSearch_DocumentsDocument = /*#__PURE__*/ new TypedDoc
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -132547,6 +132991,12 @@ export const IssueVcsBranchSearch_DocumentsDocument = /*#__PURE__*/ new TypedDoc
   archivedAt
   updatedAt
   isWorkspaceLevel
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -132930,6 +133380,9 @@ fragment IssueHistory on IssueHistory {
   fromEstimate
   issueImport {
     ...IssueImport
+  }
+  sourceActor {
+    ...ActorBot
   }
   toState {
     id
@@ -138004,6 +138457,9 @@ fragment Comment on Comment {
   initiativeUpdate {
     id
   }
+  sourceActor {
+    ...ActorBot
+  }
   issue {
     id
   }
@@ -138314,6 +138770,9 @@ export const Project_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -138361,6 +138820,12 @@ export const Project_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   archivedAt
   updatedAt
   isWorkspaceLevel
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -140853,6 +141318,9 @@ fragment Comment on Comment {
   initiativeUpdate {
     id
   }
+  sourceActor {
+    ...ActorBot
+  }
   issue {
     id
   }
@@ -141554,6 +142022,9 @@ export const Release_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -141601,6 +142072,12 @@ export const Release_DocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   archivedAt
   updatedAt
   isWorkspaceLevel
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment DocumentConnection on DocumentConnection {
   __typename
@@ -143632,6 +144109,9 @@ export const SearchDocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   }
   content
   sortOrder
+  headings {
+    ...DocumentHeading
+  }
   color
   icon
   initiative {
@@ -143680,6 +144160,12 @@ export const SearchDocumentsDocument = /*#__PURE__*/ new TypedDocumentString(`
   updatedAt
   isWorkspaceLevel
   metadata
+}
+fragment DocumentHeading on DocumentHeading {
+  __typename
+  url
+  level
+  title
 }
 fragment DocumentSearchPayload on DocumentSearchPayload {
   __typename

@@ -1,5 +1,12 @@
 # Change Log
 
+## 4.0.14
+
+### Patch Changes
+
+- Updated dependencies
+  - @linear/sdk@104.4.0
+
 ## 4.0.13
 
 ### Patch Changes
