@@ -220,6 +220,21 @@ describe("replaceImagesInMarkdown", () => {
     expect(result).toBe(markdown);
   });
 
+  it.each([
+    "Use ``a ` ![literal](https://example.com/literal.png)`` and ![real](https://example.com/real.png)",
+    "Use ```a `` ![literal](https://example.com/literal.png)``` and ![real](https://example.com/real.png)",
+    "Use ``a ![real](https://example.com/real.png)` with no matching closer",
+    "Use \\`` ![literal](https://example.com/literal.png)` and ![real](https://example.com/real.png)",
+    "Use \\` ![real](https://example.com/real.png)` with an escaped opener",
+    "Use \\\\`` ![literal](https://example.com/literal.png)`` and ![real](https://example.com/real.png)",
+    "Use `` ![literal](https://example.com/literal.png)\\`` and ![real](https://example.com/real.png)",
+  ])("matches complete backtick runs when detecting inline code spans: %s", async markdown => {
+    const result = await replaceImagesInMarkdown(client, markdown);
+
+    expect(imageUploadFromUrl.mock.calls).toEqual([["https://example.com/real.png"]]);
+    expect(result).toBe(markdown.replace("https://example.com/real.png", UPLOADED_URL));
+  });
+
   it("replaces images outside code blocks in the same document", async () => {
     const result = await replaceImagesInMarkdown(
       client,
