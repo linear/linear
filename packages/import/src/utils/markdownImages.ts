@@ -45,16 +45,45 @@ function findCodeRanges(text: string): [number, number][] {
     fences.push([start, m.index + m[0].length]);
   }
 
-  // Inline code spans: matching runs of backticks on the same line. Spans don't start inside a run of backticks,
-  // which would try each shorter run.
+  // Inline code spans: matching runs of backticks on the same line. Index the next run of each length from right to
+  // left so that shorter or longer runs inside a span are literal, without rescanning unmatched opening runs.
+  if (!text.includes("`")) {
+    return fences;
+  }
   const spans: [number, number][] = [];
-  const inline = /(?<!`)`+[^`\n]+?`+/g;
-  while ((m = inline.exec(text)) !== null) {
-    const idx = m.index;
-    if (inRanges(idx, fences)) {
-      continue;
+  let lineStart = 0;
+  for (const line of text.split("\n")) {
+    if (!inRanges(lineStart, fences)) {
+      const runStarts: number[] = [];
+      const runLengths: number[] = [];
+      for (const run of line.matchAll(/`+/g)) {
+        runStarts.push(run.index!);
+        runLengths.push(run[0].length);
+      }
+      const nextByLength = new Map<number, number>();
+      const closingRuns = new Array<number | undefined>(runStarts.length);
+      for (let i = runStarts.length - 1; i >= 0; i--) {
+        const length = runLengths[i];
+        // An escaped opening backtick is literal; any remaining ticks can open code. Backslashes inside a code span
+        // are literal, so a closing run is always matched by its full length.
+        const openingLength = length - (isBackslashEscaped(line, runStarts[i]) ? 1 : 0);
+        closingRuns[i] = openingLength > 0 ? nextByLength.get(openingLength) : undefined;
+        nextByLength.set(length, i);
+      }
+
+      for (let i = 0; i < runStarts.length; i++) {
+        const closing = closingRuns[i];
+        if (closing !== undefined) {
+          const start = runStarts[i];
+          spans.push([
+            lineStart + start + (isBackslashEscaped(line, start) ? 1 : 0),
+            lineStart + runStarts[closing] + runLengths[closing],
+          ]);
+          i = closing;
+        }
+      }
     }
-    spans.push([idx, idx + m[0].length]);
+    lineStart += line.length + 1;
   }
 
   // Spans are on a single line, so they can't overlap fences, which start at the beginning of a line
