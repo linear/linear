@@ -272,6 +272,7 @@ export class AccessKeyReleasePayload extends Request {
     super(request);
     this.lastSyncId = data.lastSyncId;
     this.success = data.success;
+    this.release = new AccessKeyRelease(request, data.release);
   }
 
   /** Synchronization cursor used by Linear clients. External integrations can ignore this field. */
@@ -279,9 +280,7 @@ export class AccessKeyReleasePayload extends Request {
   /** Whether the operation was successful. */
   public success: boolean;
   /** The release that was created or updated. */
-  public get release(): LinearFetch<AccessKeyRelease | undefined> {
-    return new LatestReleaseByAccessKeyQuery(this._request).fetch();
-  }
+  public release: AccessKeyRelease;
 }
 /**
  * A release pipeline returned using a release pipeline access key.
@@ -10285,10 +10284,6 @@ export class IssueHistory extends Request {
   public get actor(): LinearFetch<User> | undefined {
     return this._actor?.id ? new UserQuery(this._request).fetch(this._actor?.id) : undefined;
   }
-  /** The releases that the issue was added to. */
-  public get addedToReleases(): LinearFetch<Release[]> {
-    return new ReleaseSearchQuery(this._request).fetch();
-  }
   /** The attachment associated with this history entry, if it still exists and you can access it. Null when no attachment is recorded or the recorded attachment was removed. */
   public get attachment(): LinearFetch<Attachment> | undefined {
     return this._attachment?.id ? new AttachmentQuery(this._request).fetch(this._attachment?.id) : undefined;
@@ -10342,10 +10337,6 @@ export class IssueHistory extends Request {
   /** The ID of issue that was changed. */
   public get issueId(): string | undefined {
     return this._issue?.id;
-  }
-  /** The releases that the issue was removed from. */
-  public get removedFromReleases(): LinearFetch<Release[]> {
-    return new ReleaseSearchQuery(this._request).fetch();
   }
   /** The assignee after this change. Null when the assignment was cleared, the property did not change, or the recorded resource is no longer available to you. */
   public get toAssignee(): LinearFetch<User> | undefined {
@@ -17746,10 +17737,6 @@ export class ReleaseNote extends Request {
   /** The ID of release pipeline that this note belongs to. a note always belongs to exactly one pipeline. */
   public get pipelineId(): string | undefined {
     return this._pipeline?.id;
-  }
-  /** Covered releases in completion order, using creation time for incomplete releases. Includes archived releases. */
-  public get releases(): LinearFetch<Release[]> {
-    return new ReleaseSearchQuery(this._request).fetch();
   }
 
   /** Creates a note covering releases from one pipeline. Supply explicit release IDs or an inclusive range, plus an optional title and Markdown body. A scheduled pipeline’s note must cover exactly one release. */

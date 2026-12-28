@@ -18,7 +18,7 @@ import { printGraphqlComment, printGraphqlDebug, printGraphqlDescription, printL
 import { findQuery } from "./query.js";
 import { Fragment, Named, NamedFields, PluginContext } from "./types.js";
 import { findUnion, getUnionMemberTypes } from "./union.js";
-import { nonNullable, reduceTypeName } from "./utils.js";
+import { nonNullable, reduceListType, reduceTypeName } from "./utils.js";
 import { conflictsWithInterfaceDefinition } from "./interface.js";
 
 function getNodeName(node?: { name?: NameNode | string }): string | undefined {
@@ -162,6 +162,11 @@ export class FragmentVisitor {
         const query = findQuery(this._context, node);
 
         if (query) {
+          /** The SDK model leaves out fields matched to a list query */
+          if (reduceListType(query.type)) {
+            return null;
+          }
+
           const queryRequiredArgs = getRequiredArgs(query.arguments)
             .map(arg => arg.name.value)
             .sort();

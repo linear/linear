@@ -42347,7 +42347,12 @@ export type ReactionPayloadFragment = { __typename: "ReactionPayload" } & Pick<
 export type AccessKeyReleasePayloadFragment = { __typename: "AccessKeyReleasePayload" } & Pick<
   AccessKeyReleasePayload,
   "lastSyncId" | "success"
->;
+> & {
+    release: { __typename: "AccessKeyRelease" } & Pick<
+      AccessKeyRelease,
+      "commitSha" | "url" | "name" | "archivedAt" | "completedAt" | "createdAt" | "id" | "version"
+    > & { stage: { __typename: "AccessKeyReleaseStage" } & Pick<AccessKeyReleaseStage, "name" | "type"> };
+  };
 
 export type ReleasePayloadFragment = { __typename: "ReleasePayload" } & Pick<
   ReleasePayload,
@@ -84960,7 +84965,12 @@ export type ReleaseCompleteByAccessKeyMutation = { __typename?: "Mutation" } & {
   releaseCompleteByAccessKey: { __typename: "AccessKeyReleasePayload" } & Pick<
     AccessKeyReleasePayload,
     "lastSyncId" | "success"
-  >;
+  > & {
+      release: { __typename: "AccessKeyRelease" } & Pick<
+        AccessKeyRelease,
+        "commitSha" | "url" | "name" | "archivedAt" | "completedAt" | "createdAt" | "id" | "version"
+      > & { stage: { __typename: "AccessKeyReleaseStage" } & Pick<AccessKeyReleaseStage, "name" | "type"> };
+    };
 };
 
 export type CreateReleaseMutationVariables = Exact<{
@@ -85129,7 +85139,12 @@ export type ReleaseSyncByAccessKeyMutation = { __typename?: "Mutation" } & {
   releaseSyncByAccessKey: { __typename: "AccessKeyReleasePayload" } & Pick<
     AccessKeyReleasePayload,
     "lastSyncId" | "success"
-  >;
+  > & {
+      release: { __typename: "AccessKeyRelease" } & Pick<
+        AccessKeyRelease,
+        "commitSha" | "url" | "name" | "archivedAt" | "completedAt" | "createdAt" | "id" | "version"
+      > & { stage: { __typename: "AccessKeyReleaseStage" } & Pick<AccessKeyReleaseStage, "name" | "type"> };
+    };
 };
 
 export type UnarchiveReleaseMutationVariables = Exact<{
@@ -85171,7 +85186,12 @@ export type ReleaseUpdateByPipelineByAccessKeyMutation = { __typename?: "Mutatio
   releaseUpdateByPipelineByAccessKey: { __typename: "AccessKeyReleasePayload" } & Pick<
     AccessKeyReleasePayload,
     "lastSyncId" | "success"
-  >;
+  > & {
+      release: { __typename: "AccessKeyRelease" } & Pick<
+        AccessKeyRelease,
+        "commitSha" | "url" | "name" | "archivedAt" | "completedAt" | "createdAt" | "id" | "version"
+      > & { stage: { __typename: "AccessKeyReleaseStage" } & Pick<AccessKeyReleaseStage, "name" | "type"> };
+    };
 };
 
 export type ResendOrganizationInviteMutationVariables = Exact<{
@@ -102048,39 +102068,6 @@ export const AccessKeyReleasePipelineFragmentDoc = /*#__PURE__*/ new TypedDocume
     `,
   { fragmentName: "AccessKeyReleasePipeline" }
 ) as unknown as TypedDocumentString<AccessKeyReleasePipelineFragment, unknown>;
-export const AccessKeyReleaseStageFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
-  `
-    fragment AccessKeyReleaseStage on AccessKeyReleaseStage {
-  __typename
-  name
-  type
-}
-    `,
-  { fragmentName: "AccessKeyReleaseStage" }
-) as unknown as TypedDocumentString<AccessKeyReleaseStageFragment, unknown>;
-export const AccessKeyReleaseFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
-  `
-    fragment AccessKeyRelease on AccessKeyRelease {
-  __typename
-  commitSha
-  url
-  stage {
-    ...AccessKeyReleaseStage
-  }
-  name
-  archivedAt
-  completedAt
-  createdAt
-  id
-  version
-}
-    fragment AccessKeyReleaseStage on AccessKeyReleaseStage {
-  __typename
-  name
-  type
-}`,
-  { fragmentName: "AccessKeyRelease" }
-) as unknown as TypedDocumentString<AccessKeyReleaseFragment, unknown>;
 export const SemanticSearchResultFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment SemanticSearchResult on SemanticSearchResult {
@@ -110415,14 +110402,68 @@ export const ReactionPayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
 }`,
   { fragmentName: "ReactionPayload" }
 ) as unknown as TypedDocumentString<ReactionPayloadFragment, unknown>;
+export const AccessKeyReleaseStageFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment AccessKeyReleaseStage on AccessKeyReleaseStage {
+  __typename
+  name
+  type
+}
+    `,
+  { fragmentName: "AccessKeyReleaseStage" }
+) as unknown as TypedDocumentString<AccessKeyReleaseStageFragment, unknown>;
+export const AccessKeyReleaseFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
+  `
+    fragment AccessKeyRelease on AccessKeyRelease {
+  __typename
+  commitSha
+  url
+  stage {
+    ...AccessKeyReleaseStage
+  }
+  name
+  archivedAt
+  completedAt
+  createdAt
+  id
+  version
+}
+    fragment AccessKeyReleaseStage on AccessKeyReleaseStage {
+  __typename
+  name
+  type
+}`,
+  { fragmentName: "AccessKeyRelease" }
+) as unknown as TypedDocumentString<AccessKeyReleaseFragment, unknown>;
 export const AccessKeyReleasePayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
   `
     fragment AccessKeyReleasePayload on AccessKeyReleasePayload {
   __typename
   lastSyncId
+  release {
+    ...AccessKeyRelease
+  }
   success
 }
-    `,
+    fragment AccessKeyRelease on AccessKeyRelease {
+  __typename
+  commitSha
+  url
+  stage {
+    ...AccessKeyReleaseStage
+  }
+  name
+  archivedAt
+  completedAt
+  createdAt
+  id
+  version
+}
+fragment AccessKeyReleaseStage on AccessKeyReleaseStage {
+  __typename
+  name
+  type
+}`,
   { fragmentName: "AccessKeyReleasePayload" }
 ) as unknown as TypedDocumentString<AccessKeyReleasePayloadFragment, unknown>;
 export const ReleasePayloadFragmentDoc = /*#__PURE__*/ new TypedDocumentString(
@@ -165854,9 +165895,31 @@ export const ReleaseCompleteByAccessKeyDocument = /*#__PURE__*/ new TypedDocumen
     ...AccessKeyReleasePayload
   }
 }
-    fragment AccessKeyReleasePayload on AccessKeyReleasePayload {
+    fragment AccessKeyRelease on AccessKeyRelease {
+  __typename
+  commitSha
+  url
+  stage {
+    ...AccessKeyReleaseStage
+  }
+  name
+  archivedAt
+  completedAt
+  createdAt
+  id
+  version
+}
+fragment AccessKeyReleaseStage on AccessKeyReleaseStage {
+  __typename
+  name
+  type
+}
+fragment AccessKeyReleasePayload on AccessKeyReleasePayload {
   __typename
   lastSyncId
+  release {
+    ...AccessKeyRelease
+  }
   success
 }`) as unknown as TypedDocumentString<ReleaseCompleteByAccessKeyMutation, ReleaseCompleteByAccessKeyMutationVariables>;
 export const CreateReleaseDocument = /*#__PURE__*/ new TypedDocumentString(`
@@ -166073,9 +166136,31 @@ export const ReleaseSyncByAccessKeyDocument = /*#__PURE__*/ new TypedDocumentStr
     ...AccessKeyReleasePayload
   }
 }
-    fragment AccessKeyReleasePayload on AccessKeyReleasePayload {
+    fragment AccessKeyRelease on AccessKeyRelease {
+  __typename
+  commitSha
+  url
+  stage {
+    ...AccessKeyReleaseStage
+  }
+  name
+  archivedAt
+  completedAt
+  createdAt
+  id
+  version
+}
+fragment AccessKeyReleaseStage on AccessKeyReleaseStage {
+  __typename
+  name
+  type
+}
+fragment AccessKeyReleasePayload on AccessKeyReleasePayload {
   __typename
   lastSyncId
+  release {
+    ...AccessKeyRelease
+  }
   success
 }`) as unknown as TypedDocumentString<ReleaseSyncByAccessKeyMutation, ReleaseSyncByAccessKeyMutationVariables>;
 export const UnarchiveReleaseDocument = /*#__PURE__*/ new TypedDocumentString(`
@@ -166126,9 +166211,31 @@ export const ReleaseUpdateByPipelineByAccessKeyDocument = /*#__PURE__*/ new Type
     ...AccessKeyReleasePayload
   }
 }
-    fragment AccessKeyReleasePayload on AccessKeyReleasePayload {
+    fragment AccessKeyRelease on AccessKeyRelease {
+  __typename
+  commitSha
+  url
+  stage {
+    ...AccessKeyReleaseStage
+  }
+  name
+  archivedAt
+  completedAt
+  createdAt
+  id
+  version
+}
+fragment AccessKeyReleaseStage on AccessKeyReleaseStage {
+  __typename
+  name
+  type
+}
+fragment AccessKeyReleasePayload on AccessKeyReleasePayload {
   __typename
   lastSyncId
+  release {
+    ...AccessKeyRelease
+  }
   success
 }`) as unknown as TypedDocumentString<
   ReleaseUpdateByPipelineByAccessKeyMutation,

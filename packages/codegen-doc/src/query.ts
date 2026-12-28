@@ -6,6 +6,20 @@ import { Named, PluginContext } from "./types.js";
 import { nodeHasSkipComment, reduceListType, reduceTypeName } from "./utils.js";
 
 /**
+ * Whether the query can return one specific object of the given type.
+ *
+ * A query that takes neither a required argument nor an ID cannot tell which object is wanted, so it only matches a
+ * singleton such as `organization`, which is queried by the name of its type.
+ */
+function returnsSpecificObject(query: FieldDefinitionNode, type: string): boolean {
+  return (
+    getRequiredArgs(query.arguments).length > 0 ||
+    Boolean(query.arguments?.some(arg => arg.name.value === "id")) ||
+    query.name.value.toLowerCase() === type.toLowerCase()
+  );
+}
+
+/**
  * Find a query that can return this field
  * */
 export function findQuery(
@@ -33,6 +47,7 @@ export function findQuery(
     return (
       reduceTypeName(query.type) === type &&
       reduceListType(query.type) === listType &&
+      (listType || returnsSpecificObject(query, type)) &&
       getRequiredArgs(query.arguments).every(arg => {
         const responseField = responseFields.find(candidate => candidate.name.value === arg.name.value);
         return (
