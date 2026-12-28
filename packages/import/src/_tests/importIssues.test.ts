@@ -3,6 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { completedAtForState, importIssues } from "../importIssues.ts";
+import { AsanaCsvImporter } from "../importers/asanaCsv/AsanaCsvImporter.ts";
+import { GitLabCsvImporter } from "../importers/gitlabCsv/GitlabCsvImporter.ts";
 import { JiraCsvImporter } from "../importers/jiraCsv/JiraCsvImporter.ts";
 
 interface CreateIssueInput {
@@ -10,6 +12,7 @@ interface CreateIssueInput {
   stateId?: string;
   createdAt?: Date;
   completedAt?: Date;
+  dueDate?: string;
 }
 
 /** In-memory stand-in for the parts of the API importIssues uses. */
@@ -112,6 +115,27 @@ const importJiraRows = async (rows: Record<string, string>[]) => {
   return api.state.createdIssues;
 };
 
+const importDueDates = async (source: "asana" | "gitlab", dueDates: string[]) => {
+  const filePath = join(directory, `${source}.csv`);
+  const lines =
+    source === "asana"
+      ? [
+          "Task ID,Created At,Completed At,Last Modified,Name,Assignee,Assignee Email,Start Date,Due Date,Tags,Notes,Projects,Parent Task",
+          ...dueDates.map((dueDate, index) => `${index},2026-03-01,,2026-03-02,Task ${index},,,,${dueDate},,,,`),
+        ]
+      : [
+          "Title,Description,URL,State,Labels,Due Date,Created At (UTC),Closed At (UTC),Weight,Time Estimate",
+          ...dueDates.map(
+            (dueDate, index) => `Issue ${index},,https://gitlab.com/a/b/-/issues/${index},opened,,${dueDate},,,,`
+          ),
+        ];
+  writeFileSync(filePath, lines.join("\n") + "\n");
+
+  const importer = source === "asana" ? new AsanaCsvImporter(filePath, "") : new GitLabCsvImporter(filePath);
+  await importIssues("api-key", importer, undefined, "ENG", { selfAssign: false });
+  return api.state.createdIssues.map(issue => issue.dueDate);
+};
+
 let directory: string;
 
 describe("importIssues", () => {
@@ -168,6 +192,32 @@ describe("importIssues", () => {
       expect(issue.completedAt).toBeUndefined();
     }
     expect(api.state.workflowStates.find(state => state.name === "Closed")?.type).toBe("completed");
+  });
+
+  describe.each(["America/Los_Angeles", "UTC", "Asia/Tokyo"])("with the machine in %s", timeZone => {
+    beforeEach(() => {
+      vi.stubEnv("TZ", timeZone);
+    });
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it.each(["asana", "gitlab"] as const)("sends the due date of a %s export as the day in the file", async source => {
+      expect(await importDueDates(source, ["2026-03-05", "2026-12-31", "2027-01-01", ""])).toEqual([
+        "2026-03-05",
+        "2026-12-31",
+        "2027-01-01",
+        undefined,
+      ]);
+    });
+
+    it.each(["asana", "gitlab"] as const)(
+      "imports a %s issue without its due date when it isn't a date",
+      async source => {
+        expect(await importDueDates(source, ["someday", "2026-02-30"])).toEqual([undefined, undefined]);
+      }
+    );
   });
 });
 
