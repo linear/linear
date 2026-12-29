@@ -75,6 +75,7 @@ const colParser = {
   labels: parseStringArrayColumn,
   epic_labels: parseStringArrayColumn,
   tasks: parseStringArrayColumn,
+  state: "string",
   is_archived: parseBooleanColumn,
   // we parse dates using it, so to avoid confusion, leave it out of parsed rows
   utc_offset: "omit",
@@ -241,8 +242,8 @@ const SHORTCUT_STATE_MAP = new Map<string, string>([
   ["Done", "Done"],
 ]);
 
-const mapStatus = (input: string): string => {
-  const trimmed = input?.trim();
+const mapStatus = (input?: string): string => {
+  const trimmed = input == null ? "" : String(input).trim();
   if (!trimmed) {
     return "Todo";
   }

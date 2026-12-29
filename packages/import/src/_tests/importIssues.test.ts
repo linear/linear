@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { completedAtForState, importIssues } from "../importIssues.ts";
+import { completedAtForState, importIssues, inferWorkflowStateTypes } from "../importIssues.ts";
 import { JiraCsvImporter } from "../importers/jiraCsv/JiraCsvImporter.ts";
 import { ShortcutCsvImporter } from "../importers/shortcutCsv/ShortcutCsvImporter.ts";
 
@@ -268,6 +268,47 @@ describe("importIssues", () => {
       { title: "New unstarted state story", stateId: iceboxState?.id, completedAt: undefined },
     ]);
   });
+
+  it("infers a new state's type across all stories so row order doesn't drop completion dates", async () => {
+    const issues = await importShortcutRows([
+      shortcutRow({
+        id: "1",
+        name: "Unfinished released story",
+        started_at: "2026/03/02 10:00:00",
+        state: "Released",
+      }),
+      shortcutRow({
+        id: "2",
+        name: "Finished released story",
+        started_at: "2026/03/02 10:00:00",
+        completed_at: "2026/03/03 10:00:00",
+        state: "Released",
+      }),
+      shortcutRow({
+        id: "3",
+        name: "Unstarted QA story",
+        state: "QA",
+      }),
+      shortcutRow({
+        id: "4",
+        name: "Started QA story",
+        started_at: "2026/03/02 10:00:00",
+        state: "QA",
+      }),
+    ]);
+
+    const releasedState = api.state.workflowStates.find(state => state.name === "Released");
+    const qaState = api.state.workflowStates.find(state => state.name === "QA");
+
+    expect(releasedState?.type).toBe("completed");
+    expect(qaState?.type).toBe("started");
+    expect(issues).toMatchObject([
+      { title: "Unfinished released story", stateId: releasedState?.id, completedAt: undefined },
+      { title: "Finished released story", stateId: releasedState?.id, completedAt: new Date("2026/03/03 10:00:00 ") },
+      { title: "Unstarted QA story", stateId: qaState?.id, completedAt: undefined },
+      { title: "Started QA story", stateId: qaState?.id, completedAt: undefined },
+    ]);
+  });
 });
 
 describe("completedAtForState", () => {
@@ -285,5 +326,26 @@ describe("completedAtForState", () => {
 
   it("never returns a completion date before the creation date", () => {
     expect(completedAtForState({ createdAt: completedAt, completedAt: createdAt }, "completed")).toEqual(completedAt);
+  });
+});
+
+describe("inferWorkflowStateTypes", () => {
+  const startedAt = new Date(2026, 2, 2, 10, 0);
+  const completedAt = new Date(2026, 2, 3, 10, 0);
+
+  it("uses completed > started > backlog regardless of issue order or status casing", () => {
+    const types = inferWorkflowStateTypes([
+      { status: "Released", startedAt },
+      { status: "released", startedAt, completedAt },
+      { status: "QA" },
+      { status: "qa", startedAt },
+      { status: "Icebox" },
+      { status: "" },
+    ]);
+
+    expect(types.get("released")).toBe("completed");
+    expect(types.get("qa")).toBe("started");
+    expect(types.get("icebox")).toBe("backlog");
+    expect(types.size).toBe(3);
   });
 });

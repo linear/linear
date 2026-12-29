@@ -23,16 +23,37 @@ interface ImportAnswers {
   teamName?: string;
 }
 
-enum IssueStatus {
-  Backlog = "backlog",
-  Started = "started",
-  Completed = "completed",
-}
+type InferredIssueStatus = "backlog" | "started" | "completed";
 
-const defaultStateColors: Record<IssueStatus, string> = {
-  [IssueStatus.Backlog]: "#bec2c8",
-  [IssueStatus.Started]: "#f2c94c",
-  [IssueStatus.Completed]: "#5e6ad2",
+const defaultStateColors: Record<InferredIssueStatus, string> = {
+  backlog: "#bec2c8",
+  started: "#f2c94c",
+  completed: "#5e6ad2",
+};
+
+/**
+ * Infers the workflow state type to use when creating each missing status across all issues in that status, so the
+ * result doesn't depend on row order (completed takes precedence over started, which takes precedence over backlog).
+ */
+export const inferWorkflowStateTypes = (
+  issues: Pick<Issue, "status" | "startedAt" | "completedAt">[]
+): Map<string, InferredIssueStatus> => {
+  const stateTypes = new Map<string, InferredIssueStatus>();
+  for (const issue of issues) {
+    const stateName = issue.status?.toLowerCase();
+    if (!stateName) {
+      continue;
+    }
+    const current = stateTypes.get(stateName);
+    if (issue.completedAt) {
+      stateTypes.set(stateName, "completed");
+    } else if (issue.startedAt && current !== "completed") {
+      stateTypes.set(stateName, "started");
+    } else if (!current) {
+      stateTypes.set(stateName, "backlog");
+    }
+  }
+  return stateTypes;
 };
 
 /**
@@ -315,6 +336,8 @@ export const importIssues = async (
   issuesProgressBar.start(importData.issues.length, 0);
   let issueCursor = 0;
 
+  const inferredStateTypes = inferWorkflowStateTypes(importData.issues);
+
   // Create issues
   for (const issue of importData.issues) {
     const issueDescription = issue.description
@@ -333,12 +356,7 @@ export const importIssues = async (
     let stateType: string | undefined = existingState?.type;
     // Create a new state since one doesn't already exist with this name
     if (!stateId && issue.status) {
-      let newStateType = IssueStatus.Backlog;
-      if (issue.completedAt) {
-        newStateType = IssueStatus.Completed;
-      } else if (issue.startedAt) {
-        newStateType = IssueStatus.Started;
-      }
+      const newStateType = inferredStateTypes.get(issue.status.toLowerCase()) ?? "backlog";
       const newStateResult = await client.createWorkflowState({
         name: issue.status,
         teamId,

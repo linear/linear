@@ -177,8 +177,11 @@ describe("ShortcutCsvImporter", () => {
       { id: "10", name: "Custom shipped", state: "Shipped" },
       { id: "11", name: "Custom released", state: " Released " },
       { id: "12", name: "Custom QA", state: "QA" },
-      { id: "13", name: "Empty state", state: "" },
-      { id: "14", name: "Whitespace state", state: "   " },
+      { id: "13", name: "Numeric state", state: "2026" },
+      { id: "14", name: "Leading zero state", state: "007" },
+      { id: "15", name: "Boolean-like state", state: "true" },
+      { id: "16", name: "Empty state", state: "" },
+      { id: "17", name: "Whitespace state", state: "   " },
     ]);
 
     expect(issues.map(issue => issue.status)).toEqual([
@@ -194,6 +197,9 @@ describe("ShortcutCsvImporter", () => {
       "Shipped",
       "Released",
       "QA",
+      "2026",
+      "007",
+      "true",
       "Todo",
       "Todo",
     ]);
