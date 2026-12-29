@@ -11,14 +11,15 @@ const ATTACHMENT_URL = "https://media.app.shortcut.com/api/attachments/files/clu
 
 const csvField = (value: string) => `"${value.replaceAll('"', '""')}"`;
 
-const importStory = async (description: string, token = TOKEN) => {
-  const story: Record<string, string> = {
+const importStories = async (rows: Partial<Record<string, string>>[], token = TOKEN) => {
+  const defaults: Record<string, string> = {
     id: "1",
     name: "Story",
     type: "feature",
     owners: "",
-    description,
+    description: "",
     created_at: "",
+    started_at: "",
     completed_at: "",
     estimate: "",
     external_tickets: "",
@@ -26,13 +27,21 @@ const importStory = async (description: string, token = TOKEN) => {
     tasks: "",
     state: "Unscheduled",
   };
+  const columns = Object.keys(defaults);
   const filePath = join(directory, "stories.csv");
   writeFileSync(
     filePath,
-    [Object.keys(story).join(","), Object.values(story).map(csvField).join(",")].join("\n") + "\n"
+    [
+      columns.join(","),
+      ...rows.map(row => columns.map(column => csvField(row[column] ?? defaults[column])).join(",")),
+    ].join("\n") + "\n"
   );
 
-  const importData = await new ShortcutCsvImporter(filePath, "workspace", token).import();
+  return new ShortcutCsvImporter(filePath, "workspace", token).import();
+};
+
+const importStory = async (description: string, token = TOKEN) => {
+  const importData = await importStories([{ description }], token);
   return { importData, description: importData.issues[0].description ?? "" };
 };
 
@@ -152,5 +161,87 @@ describe("ShortcutCsvImporter", () => {
 
     expect(imageUploadFromUrl.mock.calls).toEqual([[`${ATTACHMENT_URL}/Screen(1).png?token=${TOKEN}`]]);
     expect(result).toContain("| ![shot](https://uploads.linear.app/a.png) | none |");
+  });
+
+  it("maps default Shortcut template states and preserves custom workflow state names", async () => {
+    const { issues } = await importStories([
+      { id: "1", name: "Unscheduled story", state: "Unscheduled" },
+      { id: "2", name: "Ready story", state: "Ready for Development" },
+      { id: "3", name: "Dev story", state: "In Development" },
+      { id: "4", name: "Review story", state: "Ready for Review" },
+      { id: "5", name: "Deploy story", state: "Ready for Deploy" },
+      { id: "6", name: "Completed story", state: "Completed" },
+      { id: "7", name: "Simple todo", state: "To Do" },
+      { id: "8", name: "Simple doing", state: "Doing" },
+      { id: "9", name: "Simple done", state: "Done" },
+      { id: "10", name: "Custom shipped", state: "Shipped" },
+      { id: "11", name: "Custom released", state: " Released " },
+      { id: "12", name: "Custom QA", state: "QA" },
+      { id: "13", name: "Numeric state", state: "2026" },
+      { id: "14", name: "Leading zero state", state: "007" },
+      { id: "15", name: "Boolean-like state", state: "true" },
+      { id: "16", name: "Empty state", state: "" },
+      { id: "17", name: "Whitespace state", state: "   " },
+    ]);
+
+    expect(issues.map(issue => issue.status)).toEqual([
+      "Backlog",
+      "Todo",
+      "In Progress",
+      "In Review",
+      "Done",
+      "Done",
+      "Todo",
+      "In Progress",
+      "Done",
+      "Shipped",
+      "Released",
+      "QA",
+      "2026",
+      "007",
+      "true",
+      "Todo",
+      "Todo",
+    ]);
+  });
+
+  it("passes startedAt and completedAt dates when present", async () => {
+    const { issues } = await importStories([
+      {
+        id: "1",
+        name: "Completed story",
+        created_at: "2026/03/01 10:00:00",
+        started_at: "2026/03/02 10:00:00",
+        completed_at: "2026/03/03 10:00:00",
+        state: "Released",
+      },
+      {
+        id: "2",
+        name: "Started story",
+        created_at: "2026/03/01 10:00:00",
+        started_at: "2026/03/02 10:00:00",
+        completed_at: "",
+        state: "QA",
+      },
+      {
+        id: "3",
+        name: "Unstarted story",
+        created_at: "",
+        started_at: "",
+        completed_at: "",
+        state: "Icebox",
+      },
+    ]);
+
+    expect(issues[0].createdAt).toEqual(new Date("2026/03/01 10:00:00 "));
+    expect(issues[0].startedAt).toEqual(new Date("2026/03/02 10:00:00 "));
+    expect(issues[0].completedAt).toEqual(new Date("2026/03/03 10:00:00 "));
+
+    expect(issues[1].startedAt).toEqual(new Date("2026/03/02 10:00:00 "));
+    expect(issues[1].completedAt).toBeUndefined();
+
+    expect(issues[2].createdAt).toBeUndefined();
+    expect(issues[2].startedAt).toBeUndefined();
+    expect(issues[2].completedAt).toBeUndefined();
   });
 });

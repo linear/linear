@@ -2,8 +2,9 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { completedAtForState, importIssues } from "../importIssues.ts";
+import { completedAtForState, importIssues, inferWorkflowStateTypes } from "../importIssues.ts";
 import { JiraCsvImporter } from "../importers/jiraCsv/JiraCsvImporter.ts";
+import { ShortcutCsvImporter } from "../importers/shortcutCsv/ShortcutCsvImporter.ts";
 
 interface CreateIssueInput {
   title: string;
@@ -112,6 +113,38 @@ const importJiraRows = async (rows: Record<string, string>[]) => {
   return api.state.createdIssues;
 };
 
+const shortcutRow = (overrides: Record<string, string>): Record<string, string> => ({
+  id: "1",
+  name: "Story",
+  type: "feature",
+  owners: "",
+  description: "",
+  created_at: "2026/03/01 10:00:00",
+  started_at: "",
+  completed_at: "",
+  estimate: "",
+  external_tickets: "",
+  labels: "",
+  tasks: "",
+  state: "Unscheduled",
+  ...overrides,
+});
+
+const importShortcutRows = async (rows: Record<string, string>[]) => {
+  const columns = Object.keys(rows[0]);
+  const filePath = join(directory, "shortcut.csv");
+  writeFileSync(
+    filePath,
+    [columns.join(","), ...rows.map(row => columns.map(column => csvField(row[column] ?? "")).join(","))].join("\n") +
+      "\n"
+  );
+
+  await importIssues("api-key", new ShortcutCsvImporter(filePath, "acme", ""), undefined, "ENG", {
+    selfAssign: false,
+  });
+  return api.state.createdIssues;
+};
+
 let directory: string;
 
 describe("importIssues", () => {
@@ -169,6 +202,113 @@ describe("importIssues", () => {
     }
     expect(api.state.workflowStates.find(state => state.name === "Closed")?.type).toBe("completed");
   });
+
+  it("matches existing custom states and creates missing ones with inferred types for Shortcut CSV imports", async () => {
+    api.state.workflowStates.push(
+      { id: "todo", name: "Todo", type: "unstarted" },
+      { id: "shipped", name: "Shipped", type: "completed" },
+      { id: "qa", name: "QA", type: "started" }
+    );
+
+    const issues = await importShortcutRows([
+      shortcutRow({
+        id: "1",
+        name: "Completed story",
+        started_at: "2026/03/02 10:00:00",
+        completed_at: "2026/03/03 10:00:00",
+        state: "Completed",
+      }),
+      shortcutRow({
+        id: "2",
+        name: "Shipped story",
+        started_at: "2026/03/02 10:00:00",
+        completed_at: "2026/03/03 10:00:00",
+        state: "Shipped",
+      }),
+      shortcutRow({
+        id: "3",
+        name: "Released story",
+        started_at: "2026/03/02 10:00:00",
+        completed_at: "2026/03/03 10:00:00",
+        state: "Released",
+      }),
+      shortcutRow({
+        id: "4",
+        name: "QA story",
+        started_at: "2026/03/02 10:00:00",
+        state: "QA",
+      }),
+      shortcutRow({
+        id: "5",
+        name: "New started state story",
+        started_at: "2026/03/02 10:00:00",
+        state: "Staging",
+      }),
+      shortcutRow({
+        id: "6",
+        name: "New unstarted state story",
+        state: "Icebox",
+      }),
+    ]);
+
+    const releasedState = api.state.workflowStates.find(state => state.name === "Released");
+    const stagingState = api.state.workflowStates.find(state => state.name === "Staging");
+    const iceboxState = api.state.workflowStates.find(state => state.name === "Icebox");
+
+    expect(releasedState?.type).toBe("completed");
+    expect(stagingState?.type).toBe("started");
+    expect(iceboxState?.type).toBe("backlog");
+
+    expect(issues).toMatchObject([
+      { title: "Completed story", stateId: "done", completedAt: new Date("2026/03/03 10:00:00 ") },
+      { title: "Shipped story", stateId: "shipped", completedAt: new Date("2026/03/03 10:00:00 ") },
+      { title: "Released story", stateId: releasedState?.id, completedAt: new Date("2026/03/03 10:00:00 ") },
+      { title: "QA story", stateId: "qa", completedAt: undefined },
+      { title: "New started state story", stateId: stagingState?.id, completedAt: undefined },
+      { title: "New unstarted state story", stateId: iceboxState?.id, completedAt: undefined },
+    ]);
+  });
+
+  it("infers a new state's type across all stories so row order doesn't drop completion dates", async () => {
+    const issues = await importShortcutRows([
+      shortcutRow({
+        id: "1",
+        name: "Unfinished released story",
+        started_at: "2026/03/02 10:00:00",
+        state: "Released",
+      }),
+      shortcutRow({
+        id: "2",
+        name: "Finished released story",
+        started_at: "2026/03/02 10:00:00",
+        completed_at: "2026/03/03 10:00:00",
+        state: "Released",
+      }),
+      shortcutRow({
+        id: "3",
+        name: "Unstarted QA story",
+        state: "QA",
+      }),
+      shortcutRow({
+        id: "4",
+        name: "Started QA story",
+        started_at: "2026/03/02 10:00:00",
+        state: "QA",
+      }),
+    ]);
+
+    const releasedState = api.state.workflowStates.find(state => state.name === "Released");
+    const qaState = api.state.workflowStates.find(state => state.name === "QA");
+
+    expect(releasedState?.type).toBe("completed");
+    expect(qaState?.type).toBe("started");
+    expect(issues).toMatchObject([
+      { title: "Unfinished released story", stateId: releasedState?.id, completedAt: undefined },
+      { title: "Finished released story", stateId: releasedState?.id, completedAt: new Date("2026/03/03 10:00:00 ") },
+      { title: "Unstarted QA story", stateId: qaState?.id, completedAt: undefined },
+      { title: "Started QA story", stateId: qaState?.id, completedAt: undefined },
+    ]);
+  });
 });
 
 describe("completedAtForState", () => {
@@ -186,5 +326,26 @@ describe("completedAtForState", () => {
 
   it("never returns a completion date before the creation date", () => {
     expect(completedAtForState({ createdAt: completedAt, completedAt: createdAt }, "completed")).toEqual(completedAt);
+  });
+});
+
+describe("inferWorkflowStateTypes", () => {
+  const startedAt = new Date(2026, 2, 2, 10, 0);
+  const completedAt = new Date(2026, 2, 3, 10, 0);
+
+  it("uses completed > started > backlog regardless of issue order or status casing", () => {
+    const types = inferWorkflowStateTypes([
+      { status: "Released", startedAt },
+      { status: "released", startedAt, completedAt },
+      { status: "QA" },
+      { status: "qa", startedAt },
+      { status: "Icebox" },
+      { status: "" },
+    ]);
+
+    expect(types.get("released")).toBe("completed");
+    expect(types.get("qa")).toBe("started");
+    expect(types.get("icebox")).toBe("backlog");
+    expect(types.size).toBe(3);
   });
 });

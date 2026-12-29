@@ -24,16 +24,16 @@ interface ShortcutIssueType {
   owners: string[];
   description: string;
   is_completed: boolean;
-  created_at: Date;
-  started_at: Date;
-  updated_at: Date;
-  moved_at: Date;
-  completed_at: Date;
+  created_at?: Date;
+  started_at?: Date;
+  updated_at?: Date;
+  moved_at?: Date;
+  completed_at?: Date;
   estimate: number;
   external_tickets: string[];
   is_blocked: boolean;
   is_a_blocker: boolean;
-  due_date: Date;
+  due_date?: Date;
   labels: string[];
   epic_labels: string[];
   tasks: string[];
@@ -51,11 +51,12 @@ const parseBooleanColumn = (item: string) => item == "TRUE";
 const parseStringArrayColumn = (item: string) => item.split(";").filter(s => s.length > 0);
 const parseDate = (item: string, _: any, __: any, row: string[]) => {
   if (item.length <= 0) {
-    return null;
+    return undefined;
   }
   // Suboptimal method for finding the timezone UTC offset, we parse it from the UTC offset column in this row each time
   const utcOffset = row.find(c => /^[+-]([01]\d|2[0-4])(:?[0-5]\d)?$/g.test(c)) || "";
-  return new Date(item + " " + utcOffset);
+  const date = new Date(item + " " + utcOffset);
+  return Number.isNaN(date.getTime()) ? undefined : date;
 };
 
 const colParser = {
@@ -74,6 +75,7 @@ const colParser = {
   labels: parseStringArrayColumn,
   epic_labels: parseStringArrayColumn,
   tasks: parseStringArrayColumn,
+  state: "string",
   is_archived: parseBooleanColumn,
   // we parse dates using it, so to avoid confusion, leave it out of parsed rows
   utc_offset: "omit",
@@ -153,6 +155,8 @@ export class ShortcutCsvImporter implements Importer {
 
       const createdAt = row.created_at;
 
+      const startedAt = row.started_at;
+
       const completedAt = row.completed_at;
 
       const estimate = row.estimate;
@@ -165,6 +169,7 @@ export class ShortcutCsvImporter implements Importer {
         assigneeId,
         labels,
         createdAt,
+        startedAt,
         completedAt,
         estimate,
       });
@@ -222,20 +227,25 @@ const authenticateShortcutUrl = (url: string, apiToken: string): string => {
   return parsed.toString();
 };
 
-const mapStatus = (input: string): string => {
-  const priorityMap: { [chState: string]: string } = {
-    // 'Standard' workflow template
-    Unscheduled: "Backlog",
-    "Ready for Development": "Todo",
-    "In Development": "In Progress",
-    "Ready for Review": "In Review",
-    "Ready for Deploy": "Done",
-    Completed: "Done",
+const SHORTCUT_STATE_MAP = new Map<string, string>([
+  // 'Standard' workflow template
+  ["Unscheduled", "Backlog"],
+  ["Ready for Development", "Todo"],
+  ["In Development", "In Progress"],
+  ["Ready for Review", "In Review"],
+  ["Ready for Deploy", "Done"],
+  ["Completed", "Done"],
 
-    // 'Simple' workflow template
-    "To Do": "Todo",
-    Doing: "In Progress",
-    Done: "Done",
-  };
-  return priorityMap[input] || "Todo";
+  // 'Simple' workflow template
+  ["To Do", "Todo"],
+  ["Doing", "In Progress"],
+  ["Done", "Done"],
+]);
+
+const mapStatus = (input?: string): string => {
+  const trimmed = input == null ? "" : String(input).trim();
+  if (!trimmed) {
+    return "Todo";
+  }
+  return SHORTCUT_STATE_MAP.get(trimmed) ?? trimmed;
 };
