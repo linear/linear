@@ -5754,16 +5754,6 @@ describe("generated", () => {
         console.warn("codegen-doc:print: No ReleaseNote found - cannot test releaseNote.pipeline query");
       }
     });
-
-    /** Test the releaseNote.releases query for L.Release[] */
-    it("releaseNote.releases", async () => {
-      if (_releaseNote) {
-        const releaseNote_releases: L.Release[] | undefined | null = await _releaseNote.releases;
-        releaseNote_releases?.map(node => expect(node instanceof L.Release));
-      } else {
-        console.warn("codegen-doc:print: No ReleaseNote found - cannot test releaseNote.releases query");
-      }
-    });
   });
 
   /** Test ReleasePipelineByAccessKey query */

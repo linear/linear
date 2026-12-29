@@ -142,6 +142,14 @@ export class ModelVisitor {
 
         /** Identify query fields */
         if (query) {
+          /**
+           * A list query returns any objects of the type, not the ones in this field. Leave the field out instead of
+           * embedding it: `Release` and `ReleaseNote` list each other, and every `IssueHistory` entry has two such lists.
+           */
+          if (reduceListType(query.type)) {
+            return null;
+          }
+
           const args =
             query.arguments?.map(arg => ({
               name: arg.name.value,
