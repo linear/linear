@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { completedAtForState, importIssues } from "../importIssues.ts";
 import { JiraCsvImporter } from "../importers/jiraCsv/JiraCsvImporter.ts";
+import { ShortcutCsvImporter } from "../importers/shortcutCsv/ShortcutCsvImporter.ts";
 
 interface CreateIssueInput {
   title: string;
@@ -112,6 +113,38 @@ const importJiraRows = async (rows: Record<string, string>[]) => {
   return api.state.createdIssues;
 };
 
+const shortcutRow = (overrides: Record<string, string>): Record<string, string> => ({
+  id: "1",
+  name: "Story",
+  type: "feature",
+  owners: "",
+  description: "",
+  created_at: "2026/03/01 10:00:00",
+  started_at: "",
+  completed_at: "",
+  estimate: "",
+  external_tickets: "",
+  labels: "",
+  tasks: "",
+  state: "Unscheduled",
+  ...overrides,
+});
+
+const importShortcutRows = async (rows: Record<string, string>[]) => {
+  const columns = Object.keys(rows[0]);
+  const filePath = join(directory, "shortcut.csv");
+  writeFileSync(
+    filePath,
+    [columns.join(","), ...rows.map(row => columns.map(column => csvField(row[column] ?? "")).join(","))].join("\n") +
+      "\n"
+  );
+
+  await importIssues("api-key", new ShortcutCsvImporter(filePath, "acme", ""), undefined, "ENG", {
+    selfAssign: false,
+  });
+  return api.state.createdIssues;
+};
+
 let directory: string;
 
 describe("importIssues", () => {
@@ -168,6 +201,72 @@ describe("importIssues", () => {
       expect(issue.completedAt).toBeUndefined();
     }
     expect(api.state.workflowStates.find(state => state.name === "Closed")?.type).toBe("completed");
+  });
+
+  it("matches existing custom states and creates missing ones with inferred types for Shortcut CSV imports", async () => {
+    api.state.workflowStates.push(
+      { id: "todo", name: "Todo", type: "unstarted" },
+      { id: "shipped", name: "Shipped", type: "completed" },
+      { id: "qa", name: "QA", type: "started" }
+    );
+
+    const issues = await importShortcutRows([
+      shortcutRow({
+        id: "1",
+        name: "Completed story",
+        started_at: "2026/03/02 10:00:00",
+        completed_at: "2026/03/03 10:00:00",
+        state: "Completed",
+      }),
+      shortcutRow({
+        id: "2",
+        name: "Shipped story",
+        started_at: "2026/03/02 10:00:00",
+        completed_at: "2026/03/03 10:00:00",
+        state: "Shipped",
+      }),
+      shortcutRow({
+        id: "3",
+        name: "Released story",
+        started_at: "2026/03/02 10:00:00",
+        completed_at: "2026/03/03 10:00:00",
+        state: "Released",
+      }),
+      shortcutRow({
+        id: "4",
+        name: "QA story",
+        started_at: "2026/03/02 10:00:00",
+        state: "QA",
+      }),
+      shortcutRow({
+        id: "5",
+        name: "New started state story",
+        started_at: "2026/03/02 10:00:00",
+        state: "Staging",
+      }),
+      shortcutRow({
+        id: "6",
+        name: "New unstarted state story",
+        state: "Icebox",
+      }),
+    ]);
+
+    const releasedState = api.state.workflowStates.find(state => state.name === "Released");
+    const stagingState = api.state.workflowStates.find(state => state.name === "Staging");
+    const iceboxState = api.state.workflowStates.find(state => state.name === "Icebox");
+
+    expect(releasedState?.type).toBe("completed");
+    expect(stagingState?.type).toBe("started");
+    expect(iceboxState?.type).toBe("backlog");
+
+    expect(issues).toMatchObject([
+      { title: "Completed story", stateId: "done", completedAt: new Date("2026/03/03 10:00:00 ") },
+      { title: "Shipped story", stateId: "shipped", completedAt: new Date("2026/03/03 10:00:00 ") },
+      { title: "Released story", stateId: releasedState?.id, completedAt: new Date("2026/03/03 10:00:00 ") },
+      { title: "QA story", stateId: "qa", completedAt: undefined },
+      { title: "New started state story", stateId: stagingState?.id, completedAt: undefined },
+      { title: "New unstarted state story", stateId: iceboxState?.id, completedAt: undefined },
+    ]);
   });
 });
 
