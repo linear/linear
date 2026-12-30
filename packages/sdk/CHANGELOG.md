@@ -1,5 +1,73 @@
 # Change Log
 
+## 104.4.0
+
+### Minor Changes
+
+- feat(schema): [dangerous] Input field 'trashed' was added to input object type 'IssueCollectionFilter' (IssueCollectionFilter.trashed)
+
+  feat(schema): [dangerous] Input field 'trashed' was added to input object type 'IssueFilter' (IssueFilter.trashed)
+
+  feat(schema): [dangerous] Input field 'id' was added to input object type 'IssueSubscriptionFilter' (IssueSubscriptionFilter.id)
+
+  feat(schema): [dangerous] Input field 'issueStatusMapping' was added to input object type 'JiraProjectMigrateSyncInput' (JiraProjectMigrateSyncInput.issueStatusMapping)
+
+  feat(schema): [dangerous] Input field 'projectStatusMapping' was added to input object type 'JiraProjectMigrateSyncInput' (JiraProjectMigrateSyncInput.projectStatusMapping)
+
+  feat(schema): [dangerous] Input field 'trashed' was added to input object type 'NullableIssueFilter' (NullableIssueFilter.trashed)
+
+  feat(schema): [dangerous] Enum value 'activityDisplayOptionsToastSeen' was added to enum 'UserFlagType' (UserFlagType.activityDisplayOptionsToastSeen)
+
+  feat(schema): [non_breaking] Type 'DocumentHeading' was added (DocumentHeading)
+
+  feat(schema): [non_breaking] Type 'JiraMigrationFromJiraInput' was added (JiraMigrationFromJiraInput)
+
+  feat(schema): [non_breaking] Type 'JiraMigrationStatusMappingInput' was added (JiraMigrationStatusMappingInput)
+
+  feat(schema): [non_breaking] Type 'JiraMigrationToJiraInput' was added (JiraMigrationToJiraInput)
+
+  feat(schema): [non_breaking] Type 'PullRequestChildWebhookPayload' was added (PullRequestChildWebhookPayload)
+
+  feat(schema): [non_breaking] Description 'Starts your agent on an issue and creates a comment thread for the session. Supply the issue UUID or identifier, such as ENG-123. You can include labeled links to the agent’s work outside Linear.' on type 'AgentSessionCreateOnIssue' has changed to 'Starts your agent on an issue without creating a comment thread. Supply the issue UUID or identifier, such as ENG-123. You can include labeled links to the agent’s work outside Linear.' (AgentSessionCreateOnIssue)
+
+  feat(schema): [non_breaking] Field 'pullRequest' was added to object type 'AgentSessionWebhookPayload' (AgentSessionWebhookPayload.pullRequest)
+
+  feat(schema): [non_breaking] Field 'pullRequestId' was added to object type 'AgentSessionWebhookPayload' (AgentSessionWebhookPayload.pullRequestId)
+
+  feat(schema): [non_breaking] Field 'sourceActor' was added to object type 'Comment' (Comment.sourceActor)
+
+  feat(schema): [non_breaking] Input field 'CustomerUpsertInput.id' description changed from 'The customer UUID to match. If no customer matches the supplied identifiers, this becomes the new customer’s UUID; omit to generate one.' to 'The customer UUID to match. If no customer matches the supplied identifiers, this becomes the new customer’s UUID and must be version 4; omit to generate one.' (CustomerUpsertInput.id)
+
+  feat(schema): [non_breaking] Field 'headings' was added to object type 'Document' (Document.headings)
+
+  feat(schema): [non_breaking] Field 'headings' was added to object type 'DocumentSearchResult' (DocumentSearchResult.headings)
+
+  feat(schema): [non_breaking] Input field 'GitAutomationStateCreateInput.targetBranchId' description changed from 'The UUID of a target branch pattern. Omit or use null to create the team’s default rule for this event. A matching branch-specific rule overrides the default.' to 'The UUID of a target branch pattern. The pattern must belong to the rule’s team; to cover the same branch for several teams, create a pattern in each team. Omit or use null to create the team’s default rule for this event. A matching branch-specific rule overrides the default.' (GitAutomationStateCreateInput.targetBranchId)
+
+  feat(schema): [non_breaking] Input field 'GitAutomationStateUpdateInput.targetBranchId' description changed from 'The UUID of a target branch pattern. Null makes this the team’s default rule for the event; matching branch-specific rules override it. Omit to keep the current target.' to 'The UUID of a target branch pattern, which must belong to the rule’s team. Null makes this the team’s default rule for the event; matching branch-specific rules override it. Omit to keep the current target.' (GitAutomationStateUpdateInput.targetBranchId)
+
+  feat(schema): [non_breaking] Field 'GitHubIntegrationConnectDetails.lostRepositoryNames' description changed from 'Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated.' to 'Full names ('owner/repo') of repositories whose existing GitHub Issues sync mappings or linked pull requests would become inaccessible if the new GitHub App installation replaces the existing one. When non-empty the connect was halted; the client should surface the impact and re-call the mutation with `confirmReplace: true` to commit, or do nothing to leave the integration unchanged. Capped at a small constant; longer lists are truncated.' (GitHubIntegrationConnectDetails.lostRepositoryNames)
+
+  feat(schema): [non_breaking] Description 'Changes to an initiative update. Omitted fields remain unchanged. Only the author or a user with workspace entity management permission can edit it.' on type 'InitiativeUpdateUpdateInput' has changed to 'Changes to an initiative update. Omitted fields remain unchanged. Only the author, the initiative owner, or a user with workspace entity management permission can edit it.' (InitiativeUpdateUpdateInput)
+
+  feat(schema): [non_breaking] Field 'sourceActor' was added to object type 'IssueHistory' (IssueHistory.sourceActor)
+
+  feat(schema): [non_breaking] Description for enum value 'JiraProjectMigrationErrorCode.invalidOptions' changed from 'The project has no import and no sync, no team, a new team without an import, or not exactly one of an ID and a key.' to 'The project has invalid status mappings, no import and no sync, no team, a new team without an import, or not exactly one of an ID and a key.' (JiraProjectMigrationErrorCode.invalidOptions)
+
+  feat(schema): [non_breaking] Field 'Mutation.agentSessionCreateOnIssue' description changed from 'Starts an active session for your authenticated agent app and creates its comment thread on the issue. The issue must be accessible and writable. Supply its UUID or identifier, then use the returned session ID to publish progress and results with agentActivityCreate.' to 'Starts an active session for your authenticated agent app on the issue without creating a comment thread. The issue must be accessible and writable. Supply its UUID or identifier, then use the returned session ID to publish progress and results with agentActivityCreate.' (Mutation.agentSessionCreateOnIssue)
+
+  feat(schema): [non_breaking] Field 'Mutation.initiativeUpdateUpdate' description changed from 'Edits an update’s message or health. You must be the author or have permission to manage workspace entities. Editing the latest update while it is less than one hour old also refreshes its project snapshots.' to 'Edits an update’s message or health. You must be the author, the initiative owner, or have permission to manage workspace entities. Editing the latest update while it is less than one hour old also refreshes its project snapshots.' (Mutation.initiativeUpdateUpdate)
+
+  feat(schema): [non_breaking] Field 'Mutation.integrationGithubConnect' description changed from 'Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If replacing a connection would make repositories used by GitHub Issues sync inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require the corresponding workspace plan feature.' to 'Connects a GitHub App installation to the workspace using its installation ID and OAuth grant. If replacing a connection would make repositories used by GitHub Issues sync or pull request linking inaccessible, the call stops and returns gitHub.lostRepositoryNames. Review that list, then repeat with confirmReplace set to true to accept the change. GitHub Enterprise Cloud connections require the corresponding workspace plan feature.' (Mutation.integrationGithubConnect)
+
+  feat(schema): [non_breaking] Field 'Mutation.projectUpdateUpdate' description changed from 'Edits an update’s message or health. You must be its author or have permission to manage workspace entities. Editing the latest update while it is less than one hour old also refreshes its progress snapshot.' to 'Edits an update’s message or health. You must be its author, a member of the project, or have permission to manage workspace entities. Editing the latest update while it is less than one hour old also refreshes its progress snapshot.' (Mutation.projectUpdateUpdate)
+
+  feat(schema): [non_breaking] Description 'Changes to a published project update. Omitted fields keep their current values. Only the author or a user with permission to manage workspace entities can edit the update.' on type 'ProjectUpdateUpdateInput' has changed to 'Changes to a published project update. Omitted fields keep their current values. Only the author, a project member, or a user with permission to manage workspace entities can edit the update.' (ProjectUpdateUpdateInput)
+
+  feat(schema): [non_breaking] Field 'ViewPreferencesValues.issueGrouping' description changed from 'The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.' to 'The issue grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.' (ViewPreferencesValues.issueGrouping)
+
+  feat(schema): [non_breaking] Field 'ViewPreferencesValues.issueSubGrouping' description changed from 'The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.' to 'The issue sub-grouping. Values: sla, focus, assignee, delegate, workflowState, workflowStateType, priority, estimate, project, projectMilestone, cycle, team, rootIssue, label, labelGroup, customer, release, releaseDay, activityDate, none.' (ViewPreferencesValues.issueSubGrouping)
+
 ## 104.3.0
 
 ### Minor Changes
