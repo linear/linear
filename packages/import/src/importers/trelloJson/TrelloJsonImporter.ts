@@ -118,6 +118,11 @@ export class TrelloJsonImporter implements Importer {
       }
     }
 
+    // Trello exports actions newest first, but comments are read oldest first
+    for (const cardComments of Object.values(comments)) {
+      cardComments.sort((a, b) => Number(a.createdAt) - Number(b.createdAt));
+    }
+
     const trelloLists = data.lists as TrelloList[];
 
     for (const card of data.cards as TrelloCard[]) {
